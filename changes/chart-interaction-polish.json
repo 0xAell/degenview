@@ -1,0 +1,14 @@
+[
+  {
+    "kind": "fixed",
+    "rank": 5,
+    "text": {
+      "en": "Charts zoom smoothly, horizontal trackpad swipes keep from changing the zoom, and tightly packed candles flicker less as you scroll.",
+      "de": "Charts zoomen stufenlos, horizontale Trackpad-Gesten ändern den Zoom nicht mehr, und dicht stehende Kerzen flimmern beim Scrollen weniger.",
+      "es": "Los gráficos amplían y reducen la vista con suavidad, los gestos horizontales del panel táctil conservan el zoom y las velas juntas parpadean menos al desplazarse.",
+      "hi": "चार्ट में ज़ूम सहज है, ट्रैकपैड पर आड़े स्वाइप से ज़ूम नहीं बदलता और स्क्रॉल करते समय पास-पास की कैंडल कम झिलमिलाती हैं।",
+      "ru": "Масштаб графика меняется плавно, горизонтальные жесты на трекпаде не сбивают масштаб, а плотно расположенные свечи меньше мерцают при прокрутке.",
+      "zh": "图表缩放更平滑，触控板横向滑动时缩放比例保持不变，滚动时密集的蜡烛图闪烁更少。"
+    }
+  }
+]

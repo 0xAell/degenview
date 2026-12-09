@@ -607,7 +607,28 @@ pub fn visible_window_of(
     reserved: usize,
     widths: Option<&BarWidths>,
 ) -> Window {
-    let slots = visible.saturating_add(reserved).max(1);
+    visible_window_span(len, visible as f64, right_offset, reserved, widths)
+}
+
+/// Like [`visible_window_of`], keeping fractional sub-bar `visible_span` during continuous wheel,
+/// trackpad, pinch and time-axis zoom gestures so slot spacing and `lead` glide smoothly without
+/// whole-bar staircase jumps.
+pub fn visible_window_span(
+    len: usize,
+    visible_span: f64,
+    right_offset: f64,
+    reserved: usize,
+    widths: Option<&BarWidths>,
+) -> Window {
+    let clean_visible = if visible_span.is_finite() {
+        visible_span.max(0.0)
+    } else {
+        0.0
+    };
+    let slots = (clean_visible.round() as usize)
+        .saturating_add(reserved)
+        .max(1);
+    let span = (clean_visible + reserved as f64).max(1.0);
     let offset = if right_offset.is_finite() {
         right_offset
     } else {
@@ -616,8 +637,8 @@ pub fn visible_window_of(
     // The slot edge the plot's right side lies on, in bars from the first.
     let edge = snapped((len as f64) + reserved as f64 - offset).max(0.0);
     let first = match widths {
-        None => snapped(edge - slots as f64),
-        Some(widths) => snapped(widths.slot_at(widths.units_at(edge) - slots as f64)),
+        None => snapped(edge - span),
+        Some(widths) => snapped(widths.slot_at(widths.units_at(edge) - span)),
     };
     let start = (first.floor().max(0.0) as usize).min(len);
     let end = (edge.ceil() as usize).min(len).max(start);

@@ -496,7 +496,11 @@ mod tests {
         let mut state = GraphicsState {
             ..GraphicsState::default()
         };
-        let given = input(GraphicsPrefs::default(), BackendChoice::Automatic);
+        let smoother = GraphicsPrefs {
+            frame_queue: FrameQueue::Two,
+            ..GraphicsPrefs::default()
+        };
+        let given = input(smoother, BackendChoice::Automatic);
         let mut actions = Vec::new();
         let output = settle(&mut screen, &mut state, &given, &mut actions);
         click(

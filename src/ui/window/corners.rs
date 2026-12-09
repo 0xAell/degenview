@@ -46,7 +46,13 @@ pub fn erase(ctx: &egui::Context, radius_points: f32) {
 
 /// Builds the pass once, for `erase` to find. Call it when the app starts, if windows round.
 pub fn install(render_state: &RenderState) {
-    let pass = ErasePass::new(&render_state.device, render_state.target_format);
+    let backends = wgpu::Backends::from(render_state.adapter.get_info().backend);
+    let sample_count = u32::from(crate::graphics::msaa_samples(backends)).max(1);
+    let pass = ErasePass::new(
+        &render_state.device,
+        render_state.target_format,
+        sample_count,
+    );
     render_state
         .renderer
         .write()
@@ -92,7 +98,7 @@ struct ErasePass {
 }
 
 impl ErasePass {
-    fn new(device: &wgpu::Device, target_format: wgpu::TextureFormat) -> Self {
+    fn new(device: &wgpu::Device, target_format: wgpu::TextureFormat, sample_count: u32) -> Self {
         let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some("window_corners"),
             source: wgpu::ShaderSource::Wgsl(SHADER.into()),
@@ -146,7 +152,10 @@ impl ErasePass {
             },
             primitive: wgpu::PrimitiveState::default(),
             depth_stencil: None,
-            multisample: wgpu::MultisampleState::default(),
+            multisample: wgpu::MultisampleState {
+                count: sample_count.max(1),
+                ..wgpu::MultisampleState::default()
+            },
             fragment: Some(wgpu::FragmentState {
                 module: &module,
                 entry_point: Some("fs_main"),

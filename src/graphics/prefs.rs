@@ -46,10 +46,10 @@ impl DisplaySync {
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum FrameQueue {
-    /// One frame in flight: least input lag.
-    One,
-    /// Two frames: higher throughput, more lag (egui-wgpu's default, and the app's).
+    /// One frame in flight: least input lag (`egui-wgpu`'s `LOW_LATENCY` default).
     #[default]
+    One,
+    /// Two frames: higher throughput on a busy GPU, more lag (`HIGH_THROUGHPUT`).
     Two,
 }
 
@@ -136,9 +136,9 @@ mod tests {
     use super::*;
 
     #[test]
-    fn defaults_keep_what_the_app_always_did() {
+    fn defaults_use_low_latency_vsync_and_automatic_backend() {
         let surface = GraphicsPrefs::default().surface_config();
-        assert_eq!(surface, eframe::egui_wgpu::SurfaceConfig::HIGH_THROUGHPUT);
+        assert_eq!(surface, eframe::egui_wgpu::SurfaceConfig::LOW_LATENCY);
         assert_eq!(GraphicsPrefs::default().backend, BackendChoice::Automatic);
     }
 

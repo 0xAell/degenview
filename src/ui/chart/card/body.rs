@@ -20,6 +20,7 @@ use degenview_market_core::market::cmc::LatestReading;
 pub(super) struct BodyArgs<'a> {
     pub symbol: &'a str,
     pub candles: &'a [Kline],
+    pub loading: bool,
     pub error: Option<&'a ProviderError>,
     pub scale_mode: PriceScaleMode,
     pub source: DataSource,
@@ -104,7 +105,8 @@ impl ChartCard {
         crate::ui::chart::cmc_gauge::paint(ui, painter, self.below_header(plot), symbol, reading)
     }
 
-    /// What stands in for the chart when there is nothing to plot: the error, nothing, or the CMC
+    /// What stands in for the chart when there is nothing to plot: a provider error, the replay
+    /// gap note, the active loading indicator, nothing (an empty completed response), or the CMC
     /// gauge. `true` when it did, and the frame ends there.
     pub(super) fn paint_placeholder(
         &self,
@@ -143,6 +145,12 @@ impl ChartCard {
                     note,
                     FontId::proportional(13.0),
                     theme::text_secondary(),
+                );
+            } else if args.loading {
+                crate::ui::kit::loading::message(
+                    ui,
+                    self.below_header(rect),
+                    tr!("Loading\u{2026}"),
                 );
             }
             return true;
@@ -495,6 +503,7 @@ impl ChartCard {
         let args = BodyArgs {
             symbol,
             candles,
+            loading,
             error,
             scale_mode,
             source,
@@ -502,7 +511,6 @@ impl ChartCard {
             crosshair,
             chart_id,
         };
-        let _ = loading;
         self.quoted_decimals = source.quoted_decimals(symbol);
         self.quoted_in_units = source.quoted_in_units(symbol);
         let pointer = self.body_inner(ui, &args, drawing, replay);
@@ -958,5 +966,94 @@ mod tests {
         ] {
             assert_eq!(grid(source), Grid::Utc, "{source:?}");
         }
+    }
+
+    #[test]
+    fn an_empty_chart_distinguishes_loading_empty_and_error_states() {
+        let render = |candles: &[Kline], loading: bool, error: Option<&ProviderError>| {
+            let ctx = egui::Context::default();
+            let mut card = ChartCard::default();
+            let indicators = IndicatorConfig::default();
+            let drawings = Vec::new();
+            let mut replay = ReplayChartFrame {
+                active: false,
+                selecting: false,
+                picked_ms: None,
+                picked_range: None,
+            };
+            let raw = egui::RawInput {
+                screen_rect: Some(Rect::from_min_size(Pos2::ZERO, Vec2::new(640.0, 360.0))),
+                ..egui::RawInput::default()
+            };
+            let mut output = ctx.run_ui(raw, |ui| {
+                let mut drawing = DrawingFrame::new(
+                    &drawings,
+                    crate::model::drawings::tool::Tool::Cursor,
+                    None,
+                    1,
+                );
+                card.body(
+                    ui,
+                    "BTCUSDT",
+                    candles,
+                    loading,
+                    error,
+                    PriceScaleMode::Regular,
+                    DataSource::Binance,
+                    &indicators,
+                    None,
+                    1,
+                    &mut drawing,
+                    &mut replay,
+                );
+            });
+            output.textures_delta.clear();
+            let texts: Vec<String> = output
+                .shapes
+                .iter()
+                .filter_map(|clipped| match &clipped.shape {
+                    egui::Shape::Text(text) => Some(text.galley.job.text.clone()),
+                    _ => None,
+                })
+                .collect();
+            (output.shapes.len(), texts)
+        };
+
+        let (empty_shapes, empty_texts) = render(&[], false, None);
+        assert!(
+            empty_texts.is_empty(),
+            "completed empty fetch shows no loading text"
+        );
+
+        let (loading_shapes, loading_texts) = render(&[], true, None);
+        assert!(
+            loading_shapes > empty_shapes,
+            "loading paints the indicator"
+        );
+        assert!(
+            loading_texts
+                .iter()
+                .any(|text| text == tr!("Loading\u{2026}")),
+            "expected Loading…, got {loading_texts:?}"
+        );
+
+        let err = ProviderError::refused(DataSource::Binance, "down");
+        let (_, error_texts) = render(&[], true, Some(&err));
+        assert!(
+            !error_texts
+                .iter()
+                .any(|text| text == tr!("Loading\u{2026}")),
+            "provider error takes precedence over loading: {error_texts:?}"
+        );
+        assert!(!error_texts.is_empty());
+
+        let loaded = [candle(0, 59_999), candle(60_000, 119_999)];
+        let (_, refresh_texts) = render(&loaded, true, None);
+        assert!(
+            !refresh_texts
+                .iter()
+                .any(|text| text == tr!("Loading\u{2026}")),
+            "background refresh keeps showing loaded candles: {refresh_texts:?}"
+        );
     }
 }

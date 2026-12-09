@@ -64,14 +64,18 @@ impl ChartCard {
         // the body would otherwise add it to an offset that already counts it.
         self.keep_view_on_its_bars(candles);
         let widths = self.bar_widths(candles);
-        hub.deliver(
+        let delivered = hub.deliver(
             id,
             settings,
             &self
                 .sync_axis(market, candles)
                 .weighted(widths.as_deref(), self.reserved_slots()),
             &mut self.viewport.horizontal,
-        )
+        );
+        if delivered {
+            self.zoom_exact = 0.0;
+        }
+        delivered
     }
 
     /// Remembers the viewport as the frame's input starts from, once live bars have been

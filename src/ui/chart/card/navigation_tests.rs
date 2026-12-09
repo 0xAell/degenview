@@ -2831,3 +2831,71 @@ fn a_real_drag_over_volume_sized_slots_reaches_the_oldest_bar_and_comes_back() {
     rig.frames(&[]);
     assert!(rig.offset() < 0.0, "on into empty space: {}", rig.offset());
 }
+
+#[test]
+fn sub_bar_zoom_glides_every_frame_and_holds_the_pointer_anchor() {
+    let (mut rig, at) = rig_pointing_at(0.35);
+    rig.card.viewport.horizontal.visible = 24;
+    rig.frames(&[]);
+    let anchor_bar = rig.bar_at(at.x);
+    let mut prev_slot = rig.probe().slot_width;
+    // Two points per frame at 24 visible bars is ~0.05 bars/frame: integer zoom would freeze for
+    // ~10 frames and wobble `bar_at`, whereas continuous sub-bar zoom advances every frame.
+    for step in 0..16 {
+        rig.frame(vec![egui::Event::MouseWheel {
+            unit: egui::MouseWheelUnit::Point,
+            delta: Vec2::new(0.0, 2.0),
+            phase: egui::TouchPhase::Move,
+            modifiers: Modifiers::COMMAND,
+            source: egui::MouseWheelSource::Unknown,
+        }]);
+        let next_slot = rig.probe().slot_width;
+        assert!(
+            next_slot > prev_slot,
+            "frame {step}: slot_width stalled ({prev_slot} -> {next_slot})"
+        );
+        let drift = (rig.bar_at(at.x) - anchor_bar).abs();
+        assert!(drift < 1e-3, "frame {step}: anchor drifted by {drift} bars");
+        prev_slot = next_slot;
+    }
+}
+
+#[test]
+fn shift_wheel_scrolls_horizontally_and_trackpad_gestures_lock_their_axis() {
+    let mut rig = Rig::new();
+    let at = rig.in_plot();
+    rig.frame(vec![egui::Event::PointerMoved(at)]);
+    rig.wheel(Vec2::new(0.0, 48.0), Modifiers::SHIFT);
+    assert!(
+        rig.offset() > 0.0,
+        "Shift+wheel scrolls older bars into view"
+    );
+    assert_eq!(rig.card.viewport.horizontal.visible, DEFAULT_VISIBLE);
+
+    // A trackpad pan that starts horizontally ignores diagonal vertical jitter until TouchPhase::End.
+    let before_span = rig.card.visible_span();
+    let before_offset = rig.offset();
+    rig.frame(vec![egui::Event::MouseWheel {
+        unit: egui::MouseWheelUnit::Point,
+        delta: Vec2::new(24.0, 2.0),
+        phase: egui::TouchPhase::Start,
+        modifiers: Modifiers::NONE,
+        source: egui::MouseWheelSource::Unknown,
+    }]);
+    rig.frame(vec![egui::Event::MouseWheel {
+        unit: egui::MouseWheelUnit::Point,
+        delta: Vec2::new(2.0, -14.0),
+        phase: egui::TouchPhase::Move,
+        modifiers: Modifiers::NONE,
+        source: egui::MouseWheelSource::Unknown,
+    }]);
+    rig.frame(vec![egui::Event::MouseWheel {
+        unit: egui::MouseWheelUnit::Point,
+        delta: Vec2::ZERO,
+        phase: egui::TouchPhase::End,
+        modifiers: Modifiers::NONE,
+        source: egui::MouseWheelSource::Unknown,
+    }]);
+    assert!(rig.offset() > before_offset);
+    assert_eq!(rig.card.visible_span(), before_span);
+}

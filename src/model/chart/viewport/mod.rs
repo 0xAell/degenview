@@ -202,12 +202,16 @@ impl HorizontalViewport {
     /// series remain on screen.
     pub fn offset_limits<'a>(&self, axis: impl Into<BarAxis<'a>>) -> (f64, f64) {
         let axis = axis.into();
+        Self::offset_limits_for_slots(&axis, self.slots(&axis))
+    }
+
+    fn offset_limits_for_slots(axis: &BarAxis<'_>, slots: f64) -> (f64, f64) {
         let oldest = axis
             .offset_at((MIN_VISIBLE + axis.reserved) as f64)
             .max(0.0);
         let first_kept = axis.units_at(axis.total as f64 - MIN_BARS_AHEAD as f64);
         // Never past zero: two bars wider than the plot must not push a chart off its newest.
-        let furthest = axis.offset_at(first_kept + self.slots(&axis)).min(0.0);
+        let furthest = axis.offset_at(first_kept + slots).min(0.0);
         (furthest, oldest.max(furthest))
     }
 
@@ -276,28 +280,61 @@ impl HorizontalViewport {
         self.clamp(axis);
     }
 
-    /// Shows `count` slot widths (within the limits of [`set_visible`](Self::set_visible)) while
-    /// what is at `anchor` stays where it is on the plot, so the bar under the pointer does not
-    /// slide. `anchor` is the fraction of the plot's width, 0 at its left edge and 1 at its right
-    /// (where the newest bar rests, and where [`set_visible`](Self::set_visible) alone keeps it).
+    /// Whole-bar anchored zoom helper for unit tests; live gestures call [`Self::zoom_span_at`].
+    #[cfg(test)]
     pub fn zoom_at<'a>(&mut self, count: usize, anchor: f64, axis: impl Into<BarAxis<'a>>) {
+        self.zoom_span_at(self.visible as f64, count as f64, anchor, axis);
+    }
+
+    /// Shows `wanted_span` slot widths (within [`set_visible`](Self::set_visible) limits) while
+    /// what is at `anchor` stays put on the plot: updates `self.visible` to its nearest integer for
+    /// persisted layouts and discrete controls, shifts `right_offset` by the exact unrounded span
+    /// delta so the bar under `anchor` never wobbles across integer rounding boundaries, and
+    /// returns the clamped span.
+    pub fn zoom_span_at<'a>(
+        &mut self,
+        from_span: f64,
+        wanted_span: f64,
+        anchor: f64,
+        axis: impl Into<BarAxis<'a>>,
+    ) -> f64 {
         let axis = axis.into();
         let anchor = if anchor.is_finite() {
             anchor.clamp(0.0, 1.0)
         } else {
             1.0
         };
-        let before = self.slots(&axis);
-        // The offset moves before it is clamped: `set_visible` clamping the old one first would
-        // eat a negative offset (the view in the empty space past the newest bar) on zooming in.
+        let max_count = Self::max_visible(axis);
+        let (min_span, max_span) = (MIN_VISIBLE as f64, max_count as f64);
+        let current = if from_span.is_finite()
+            && from_span >= min_span
+            && (from_span.round() as usize) == self.visible
+        {
+            from_span.clamp(min_span, max_span)
+        } else {
+            self.visible as f64
+        };
+        let next = if wanted_span.is_finite() {
+            wanted_span.clamp(min_span, max_span)
+        } else {
+            current
+        };
+        let before = current + axis.reserved as f64;
+        let after = next + axis.reserved as f64;
         let offset = self.right_offset;
-        self.visible = count.clamp(MIN_VISIBLE, Self::max_visible(axis));
-        // The right edge moves so that what lies `1 - anchor` from it stays put.
-        self.right_offset = axis.moved(offset, (1.0 - anchor) * (before - self.slots(&axis)));
-        self.clamp(axis);
+        self.visible = (next.round() as usize).clamp(MIN_VISIBLE, max_count);
+        self.right_offset = axis.moved(offset, (1.0 - anchor) * (before - after));
+        let (low, high) = Self::offset_limits_for_slots(&axis, after);
+        self.right_offset = if self.right_offset.is_finite() {
+            self.right_offset.clamp(low, high)
+        } else {
+            0.0
+        };
+        next
     }
 
-    /// Drags the time axis: `factor` is how much more is shown, the newest bar staying put.
+    /// Whole-bar time-axis stretch helper for unit tests; live axis drags call [`Self::zoom_span_at`].
+    #[cfg(test)]
     pub fn stretch<'a>(
         &mut self,
         origin_visible: usize,

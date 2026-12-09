@@ -442,9 +442,12 @@ pub struct ChartCard {
     /// The Zoom In tool: armed state, the rectangle being dragged, the views to zoom out to.
     /// View state, never saved.
     zoom: zoom_rect::ZoomTool,
-    /// The bars the wheel or a pinch asked to show, before rounding to whole bars, so slow smooth
-    /// scrolling adds up. Meaningful only while it rounds to what the viewport shows.
+    /// The bars the wheel, a pinch or a time-axis drag asked to show, before rounding to whole
+    /// bars, so continuous zoom glides smoothly and slow scrolls add up. Meaningful while it
+    /// rounds to what the viewport shows.
     zoom_exact: f64,
+    /// Active two-finger trackpad scroll session, locking horizontal pan vs vertical zoom.
+    wheel_session: navigation::TrackpadSession,
     /// The workspace's Select portion mode is on: the pointer is the selection's, not the
     /// chart's. View state, never saved.
     snapshot_select: bool,
@@ -589,6 +592,7 @@ impl Default for ChartCard {
             scroll_from: None,
             zoom: zoom_rect::ZoomTool::default(),
             zoom_exact: 0.0,
+            wheel_session: navigation::TrackpadSession::default(),
             snapshot_select: false,
             cursor: crate::model::CursorMode::default(),
             dot_shown: false,

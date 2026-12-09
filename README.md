@@ -19,6 +19,20 @@ No account. No subscription.
 
 </div>
 
+## Chart polish fork
+
+This fork of [DegenView](https://github.com/degenview/degenview) gives new charts a softer candle
+palette, with rising candles in `#26A69A` and falling candles in `#EF5350`. Saved chart and
+template colors are preserved.
+
+- Zoom moves continuously between whole-bar positions, and two-finger swipes keep their direction.
+- Zoomed-out candles and OHLC bars are grouped by screen column while preserving their price range.
+- On Apple Silicon, the Metal renderer uses a low-latency frame queue by default and smooths
+  the edges of chart fills.
+
+See [Building DegenView](BUILDING.md) to run this fork from source. The download links below lead
+to the upstream project.
+
 ## Why DegenView
 
 - **Free and open source.** GPL-3.0, no paywalled features.

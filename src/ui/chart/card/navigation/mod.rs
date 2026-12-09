@@ -8,6 +8,8 @@
 
 mod wheel;
 
+pub(super) use wheel::TrackpadSession;
+
 use std::sync::Arc;
 
 use super::ChartCard;
@@ -74,13 +76,14 @@ pub(super) enum Kind {
     /// Dragging the price axis.
     PriceAxis { origin: VerticalViewport },
     /// Dragging the time axis.
-    TimeAxis { origin_visible: usize },
+    TimeAxis { origin_span: f64 },
 }
 
 /// The drag in progress, with the view to return to if it is cancelled.
 pub(super) struct ActiveGesture {
     kind: Kind,
     start: ChartViewport,
+    start_span: f64,
     /// Escape was pressed: the drag is ignored until the button comes up.
     cancelled: bool,
 }
@@ -211,15 +214,17 @@ impl ChartCard {
 
     /// The wheel zooms the bars about the right edge; Ctrl/⌘ with the wheel, and a pinch, zoom
     /// them about the pointer; either over the price axis stretches the price range. A sideways
-    /// swipe scrolls through time.
+    /// swipe or Shift+wheel scrolls directly through time without double-smoothing lag.
     fn scroll_and_zoom(&mut self, ui: &egui::Ui, nav: &Navigation<'_>) {
         let zoom_modifier = ui
             .ctx()
             .options(|options| options.input_options.zoom_modifier);
-        let (scroll, wheel, pinch) = ui.input(|input| {
+        let session = &mut self.wheel_session;
+        let (wheel_actions, pinch) = ui.input(|input| {
             (
-                input.smooth_scroll_delta,
-                wheel::steps(
+                wheel::actions(
+                    session,
+                    input.time,
                     &input.events,
                     zoom_modifier,
                     crate::service::system::mouse::wheel_line_pixels,
@@ -233,34 +238,39 @@ impl ChartCard {
             .or_else(|| ui.ctx().pointer_latest_pos());
         let on_price_axis = nav.shown.is_some()
             && pointer.is_some_and(|point| nav.regions.of(point) == Region::PriceAxis);
-        if scroll.x.abs() > scroll.y.abs() {
-            // Swiping right moves the chart right, as dragging does.
-            let horizontal = &mut self.viewport.horizontal;
-            horizontal.pan(
-                horizontal.right_offset,
-                scroll.x,
-                nav.slot_width.max(1.0),
-                nav.bar_axis(),
-            );
-        }
-        // Each wheel event is a step of its own, applied at once: egui's smoothed delta would
-        // spread a notch over several frames and lose where one ends and the next begins.
-        for step in wheel {
-            match pointer.filter(|_| on_price_axis) {
-                Some(point) => {
-                    let plot = nav.regions.plot;
-                    let factor =
-                        wheel::price_factor(step.pixels, plot.bottom() - point.y, plot.height());
-                    self.stretch_prices(factor, nav);
+        // Each wheel or trackpad event is applied directly in the frame it arrives: macOS
+        // trackpad deltas already carry native momentum, and egui's `smooth_scroll_delta` would
+        // smear notches and add synthetic lag.
+        for action in wheel_actions {
+            match action {
+                wheel::Action::Scroll(dx) => {
+                    let horizontal = &mut self.viewport.horizontal;
+                    horizontal.pan(
+                        horizontal.right_offset,
+                        dx,
+                        nav.slot_width.max(1.0),
+                        nav.bar_axis(),
+                    );
                 }
-                None => {
-                    let anchor = if step.about_pointer {
-                        self.pointer_anchor(pointer, nav)
-                    } else {
-                        1.0
-                    };
-                    self.zoom_by(wheel::time_factor(step.pixels), anchor, nav);
-                }
+                wheel::Action::Zoom(step) => match pointer.filter(|_| on_price_axis) {
+                    Some(point) => {
+                        let plot = nav.regions.plot;
+                        let factor = wheel::price_factor(
+                            step.pixels,
+                            plot.bottom() - point.y,
+                            plot.height(),
+                        );
+                        self.stretch_prices(factor, nav);
+                    }
+                    None => {
+                        let anchor = if step.about_pointer {
+                            self.pointer_anchor(pointer, nav)
+                        } else {
+                            1.0
+                        };
+                        self.zoom_by(wheel::time_factor(step.pixels), anchor, nav);
+                    }
+                },
             }
         }
         // A pinch spreading the fingers (above 1) shows fewer bars.
@@ -284,23 +294,14 @@ impl ChartCard {
     }
 
     /// Shows `factor` times the bars, the slot at `anchor` (a fraction of the plot's width)
-    /// staying where it is.
+    /// staying where it is without whole-bar rounding jumps.
     fn zoom_by(&mut self, factor: f64, anchor: f64, nav: &Navigation<'_>) {
-        let horizontal = &mut self.viewport.horizontal;
-        // The bars shown are whole, so a smooth scroll of less than one bar a frame would round
-        // away: the unrounded count is kept while it still is the one shown.
-        let from = if self.zoom_exact.round() as usize == horizontal.visible {
-            self.zoom_exact
-        } else {
-            horizontal.visible as f64
-        };
+        let from = self.visible_span();
         let wanted = from * factor;
-        horizontal.zoom_at(wanted.round() as usize, anchor, nav.bar_axis());
-        self.zoom_exact = if wanted.round() as usize == horizontal.visible {
-            wanted
-        } else {
-            horizontal.visible as f64
-        };
+        self.zoom_exact =
+            self.viewport
+                .horizontal
+                .zoom_span_at(from, wanted, anchor, nav.bar_axis());
     }
 
     /// Shows `factor` times the price range about its centre, as dragging the price axis does.
@@ -313,6 +314,7 @@ impl ChartCard {
 
     fn begin_gesture(&mut self, nav: &Navigation<'_>, region: Region) {
         let start = self.viewport;
+        let start_span = self.visible_span();
         let kind = match region {
             Region::Plot | Region::Pane => {
                 let shown = nav.shown.unwrap_or_else(|| PriceRange::new(0.0, 1.0));
@@ -325,18 +327,20 @@ impl ChartCard {
                 origin: self.viewport.vertical,
             },
             Region::TimeAxis => Kind::TimeAxis {
-                origin_visible: self.viewport.horizontal.visible,
+                origin_span: start_span,
             },
             _ => return,
         };
         self.gesture = Some(ActiveGesture {
             kind,
             start,
+            start_span,
             cancelled: false,
         });
     }
 
     fn update_gesture(&mut self, nav: &Navigation<'_>, (dx, dy): (f32, f32)) {
+        let current_span = self.visible_span();
         let Some(active) = self.gesture.as_mut().filter(|active| !active.cancelled) else {
             return;
         };
@@ -359,12 +363,18 @@ impl ChartCard {
                     .vertical
                     .stretch(origin, factor, nav.logarithmic);
             }
-            Kind::TimeAxis { origin_visible } => {
-                // Dragging right spreads the bars apart, so fewer fit.
+            Kind::TimeAxis { origin_span } => {
+                // Dragging right spreads the bars apart continuously, so fewer fit.
                 let factor = 2_f64.powf(-f64::from(dx) / f64::from(TIME_POINTS_PER_DOUBLING));
-                self.viewport
-                    .horizontal
-                    .stretch(*origin_visible, factor, nav.bar_axis());
+                if factor.is_finite() && factor > 0.0 {
+                    let wanted = *origin_span * factor;
+                    self.zoom_exact = self.viewport.horizontal.zoom_span_at(
+                        current_span,
+                        wanted,
+                        1.0,
+                        nav.bar_axis(),
+                    );
+                }
             }
         }
     }
@@ -373,6 +383,7 @@ impl ChartCard {
     fn cancel_gesture(&mut self) {
         if let Some(active) = self.gesture.as_mut() {
             self.viewport = active.start;
+            self.zoom_exact = active.start_span;
             active.cancelled = true;
         }
     }
@@ -429,7 +440,10 @@ impl ChartCard {
         };
         match regions.of(point) {
             Region::PriceAxis => self.viewport.vertical.reset(),
-            Region::TimeAxis => self.viewport.horizontal = Default::default(),
+            Region::TimeAxis => {
+                self.viewport.horizontal = Default::default();
+                self.zoom_exact = 0.0;
+            }
             _ => {}
         }
         self.gesture = None;
@@ -473,5 +487,6 @@ impl ChartCard {
         let next = if wanted == visible { forced } else { wanted };
         self.viewport.horizontal.visible =
             next.clamp(MIN_VISIBLE, HorizontalViewport::max_visible(axis));
+        self.zoom_exact = 0.0;
     }
 }

@@ -80,6 +80,8 @@ pub fn run_gui_with(
         // Before the renderer starts: a driver that crashes while it is probed leaves no other trace.
         crash_report::note(graphics.note());
         let options = eframe::NativeOptions {
+            multisampling: graphics.multisampling(),
+            dithering: true,
             wgpu_options: graphics.configure(eframe::NativeOptions::default().wgpu_options),
             viewport: egui::ViewportBuilder::default()
                 .with_title("DegenView")

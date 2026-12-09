@@ -1407,11 +1407,11 @@ fn the_watermark_names_the_market_timeframe_and_source_and_sits_behind_the_candl
         .iter()
         .position(|(_, text)| text.contains("BTC"))
         .expect("drawn");
+    let candles = harness.card.bar_colors(ChartType::Candles);
     let candle_at = shapes
         .iter()
         .position(|clipped| {
-            matches!(&clipped.shape, Shape::Rect(rect) if rect.fill == Color32::from_rgb(8, 153, 129)
-                || rect.fill == Color32::from_rgb(242, 54, 69))
+            matches!(&clipped.shape, Shape::Rect(rect) if rect.fill == candles.up || rect.fill == candles.down)
         })
         .expect("candles are drawn");
     let watermark_shape = order[watermark_at].0;
@@ -1794,11 +1794,11 @@ fn the_demonstration_marks_are_painted_over_the_chart_and_its_background() {
             |shape| matches!(shape, Shape::Circle(circle) if circle.fill == crate::ui::kit::ORANGE),
         )
         .expect("the dot is painted");
+    let candles = harness.card.bar_colors(ChartType::Candles);
     let candle = shapes
         .iter()
         .rposition(|shape| {
-            matches!(shape, Shape::Rect(rect) if rect.fill == Color32::from_rgb(8, 153, 129)
-                || rect.fill == Color32::from_rgb(242, 54, 69))
+            matches!(shape, Shape::Rect(rect) if rect.fill == candles.up || rect.fill == candles.down)
         })
         .expect("candles are painted");
     assert!(

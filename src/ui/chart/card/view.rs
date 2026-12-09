@@ -42,6 +42,8 @@ pub(super) struct View {
 #[derive(Clone, Copy)]
 pub(super) struct Framing<'a> {
     pub(super) viewport: &'a ChartViewport,
+    /// Exact unrounded visible bar span (matches `viewport.horizontal.visible` when rounded).
+    pub(super) visible_span: f64,
     pub(super) extent: &'a OverlayExtent,
     /// The free slots past the newest bar. The viewport's offset counts from them, so a
     /// snapshot framed against a view's slots keeps them whatever it leaves out.
@@ -262,10 +264,25 @@ impl ChartCard {
         )
     }
 
+    /// Exact unrounded visible bar span for smooth projection; falls back to `visible as f64`
+    /// whenever the integer count was set directly (reset, buttons, synced follower, saved layout).
+    pub(super) fn visible_span(&self) -> f64 {
+        let visible = self.viewport.horizontal.visible;
+        if self.zoom_exact.is_finite()
+            && self.zoom_exact >= crate::model::chart::viewport::MIN_VISIBLE as f64
+            && (self.zoom_exact.round() as usize) == visible
+        {
+            self.zoom_exact
+        } else {
+            visible as f64
+        }
+    }
+
     /// The live chart's own framing: its viewport and the extent its scripts last reached.
     pub(super) fn framing(&self) -> Framing<'_> {
         Framing {
             viewport: &self.viewport,
+            visible_span: self.visible_span(),
             extent: &self.script_extent,
             reserved: self.reserved_slots(),
             extended: self.shown_extended_quote().map(|extended| extended.price),
@@ -381,9 +398,9 @@ impl ChartCard {
 
     /// The bars the plot shows out of `len`, and where they sit in its slots.
     fn window(&self, framing: Framing, len: usize, widths: Option<&BarWidths>) -> Window {
-        chart::canvas::visible_window_of(
+        chart::canvas::visible_window_span(
             len,
-            framing.viewport.horizontal.visible,
+            framing.visible_span,
             framing.viewport.horizontal.right_offset,
             framing.reserved,
             widths,
@@ -435,12 +452,14 @@ impl ChartCard {
     /// The width of one ordinary candle slot: the plot shared by the visible candles and the free slots an
     /// overlay script reserves past the last one.
     pub(super) fn slot_width(&self, framing: Framing, plot: Rect) -> f32 {
-        plot.width() / (framing.viewport.horizontal.visible + framing.reserved) as f32
+        plot.width() / (framing.visible_span + framing.reserved as f64) as f32
     }
 
     /// Back to the newest bars at the natural scale, autoscale on.
     pub fn reset_view(&mut self) {
         self.viewport.reset();
+        self.zoom_exact = 0.0;
+        self.wheel_session = Default::default();
         self.gesture = None;
         self.newest_bar = None;
         self.forget_zoom_history();

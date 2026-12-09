@@ -288,8 +288,14 @@ impl ChartCard {
         };
         let viewport = frame.viewport.as_ref().unwrap_or(&self.viewport);
         let extent = self.extent_of(viewport, &outputs, line, (bars, chart_type), frame.reserved);
+        let visible_span = if frame.viewport.is_none() {
+            self.visible_span()
+        } else {
+            viewport.horizontal.visible as f64
+        };
         let framing = Framing {
             viewport,
+            visible_span,
             extent: &extent,
             reserved: frame
                 .reserved

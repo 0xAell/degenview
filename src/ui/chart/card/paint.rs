@@ -161,11 +161,24 @@ impl ChartCard {
         let pane_height = plot.height() * 0.22;
         let pane_bottom = plot.bottom();
         let ppp = painter.ctx().pixels_per_point();
-        // Zoomed out far enough, several bars share a pixel column. Translucent bars painted over
-        // each other would darken it, so a column shows its tallest bar once.
-        let mut column: Option<(Rect, Color32)> = None;
-        let paint = |(bar, color): (Rect, Color32)| {
-            painter.rect_filled(bar, 0.0, theme::with_alpha_byte(color, 89));
+        // Zoomed out far enough, several bars share or overlap a pixel column. Translucent bars
+        // painted over each other would darken it, so a column shows its tallest bar once in the
+        // net direction of that column's open-to-close move.
+        struct VolumeColumn {
+            bar: Rect,
+            first_open: f64,
+            last_close: f64,
+            color: Color32,
+            merged: bool,
+        }
+        let mut column: Option<VolumeColumn> = None;
+        let paint = |col: VolumeColumn| {
+            let tint = if col.merged {
+                colors.side(col.last_close >= col.first_open)
+            } else {
+                col.color
+            };
+            painter.rect_filled(col.bar, 0.0, theme::with_alpha_byte(tint, 89));
         };
         for (index, candle) in candles.iter().enumerate() {
             if candle.volume <= 0.0 {
@@ -179,13 +192,21 @@ impl ChartCard {
                 Pos2::new(right, pane_bottom),
             );
             match column.as_mut() {
-                Some(shared) if shared.0.left() == left => {
-                    if bar.height() > shared.0.height() {
-                        *shared = (bar, color);
+                Some(shared) if left < shared.bar.right() - 1e-4 => {
+                    if bar.top() < shared.bar.top() {
+                        shared.bar.min.y = bar.top();
                     }
+                    shared.last_close = candle.close;
+                    shared.merged = true;
                 }
                 _ => {
-                    if let Some(done) = column.replace((bar, color)) {
+                    if let Some(done) = column.replace(VolumeColumn {
+                        bar,
+                        first_open: candle.open,
+                        last_close: candle.close,
+                        color,
+                        merged: false,
+                    }) {
                         paint(done);
                     }
                 }

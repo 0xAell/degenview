@@ -1,8 +1,8 @@
 use crate::model::{ChartCanvas, ChartStyle, PriceFormat, SmallPrices};
 use serde::{Deserialize, Serialize};
 
-/// Per-chart colors, price-axis precision, chart type and canvas. The default colours are
-/// TradingView's candles (`#089981`, `#F23645`).
+/// Per-chart colors, price-axis precision, chart type and canvas. New charts use
+/// the teal (`#26A69A`) and red (`#EF5350`) candle palette.
 #[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(default)]
 pub struct ChartAppearance {
@@ -22,8 +22,8 @@ pub struct ChartAppearance {
 impl Default for ChartAppearance {
     fn default() -> Self {
         Self {
-            bullish: [8, 153, 129],
-            bearish: [242, 54, 69],
+            bullish: [38, 166, 154],
+            bearish: [239, 83, 80],
             axis_decimals: None,
             axis_small_prices: SmallPrices::default(),
             style: ChartStyle::default(),

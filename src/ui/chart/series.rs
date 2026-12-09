@@ -168,8 +168,17 @@ impl SeriesFrame<'_> {
     }
 
     fn candle_look_of(&self, settings: &CandleSettings, index: usize) -> CandleLook {
-        let (bar, previous) = (&self.bars[index], self.previous_close_of(index));
-        let recolor = self.recolor_of(index);
+        self.candle_look(settings, &self.bars[index], index, self.recolor_of(index))
+    }
+
+    fn candle_look(
+        &self,
+        settings: &CandleSettings,
+        bar: &Kline,
+        first_index: usize,
+        recolor: Option<Rgba>,
+    ) -> CandleLook {
+        let previous = self.previous_close_of(first_index);
         if self.chart_type == ChartType::HollowCandles {
             chart::look::hollow_look(settings, self.palette, bar, previous, recolor)
         } else {
@@ -399,79 +408,154 @@ fn brick_half_width(slot_width: f32) -> f32 {
     (slot_width * 0.46).max(1.0)
 }
 
-/// A candle ready to paint: where it sits, how wide it is and how it looks.
-struct Candle {
-    index: usize,
+/// One bar, or several bars that share a physical column.
+struct BarColumn {
+    first_index: usize,
+    last_index: usize,
     x: f32,
-    half: f32,
     ohlc: [f64; 4],
-    look: CandleLook,
+    recolor: Option<(usize, Rgba)>,
 }
 
-impl Candle {
-    /// Folds the next bar of the same pixel column in: the column reaches every high and low and
-    /// looks like the later bar.
-    fn absorb(&mut self, next: Candle) {
-        let high = self.ohlc[1].max(next.ohlc[1]);
-        let low = self.ohlc[2].min(next.ohlc[2]);
-        *self = Candle {
-            ohlc: [next.ohlc[0], high, low, next.ohlc[3]],
-            ..next
-        };
+impl BarColumn {
+    fn new(index: usize, x: f32, ohlc: [f64; 4], recolor: Option<Rgba>) -> Self {
+        Self {
+            first_index: index,
+            last_index: index,
+            x,
+            ohlc,
+            recolor: recolor.map(|ink| (index, ink)),
+        }
+    }
+
+    /// Folds the next bar of the same physical column in: the column keeps the first open, the
+    /// last close, and the full high-low range across every bar in the bucket.
+    fn absorb(&mut self, next: Self) {
+        self.ohlc = [
+            self.ohlc[0],
+            self.ohlc[1].max(next.ohlc[1]),
+            self.ohlc[2].min(next.ohlc[2]),
+            next.ohlc[3],
+        ];
+        self.last_index = next.last_index;
+        self.recolor = next.recolor.or(self.recolor);
+    }
+
+    fn merged(&self) -> bool {
+        self.first_index != self.last_index
+    }
+
+    fn aggregate(&self, frame: &SeriesFrame) -> Kline {
+        let [open, high, low, close] = self.ohlc;
+        Kline {
+            open,
+            high,
+            low,
+            close,
+            ..frame.bars[self.last_index]
+        }
     }
 }
 
-/// Zoomed out far enough, several bars share a pixel column. Painting each would stack up to four
-/// shapes per bar on top of one another, the later hiding the earlier; a column is painted once
-/// instead, so the shapes of a frame never outnumber the plot's pixel columns.
+fn finish_candle(frame: &SeriesFrame, settings: &CandleSettings, brick: bool, candle: BarColumn) {
+    // Resolve the look once, after folding the column. Bricks follow the last bar, while an
+    // ordinary candle keeps the latest explicit script color and the look of that source bar.
+    let look = if brick {
+        let last = candle.last_index;
+        let recolor = candle.recolor.filter(|&(index, _)| index == last);
+        frame.candle_look(
+            settings,
+            &frame.bars[last],
+            last,
+            recolor.map(|(_, ink)| ink),
+        )
+    } else if let Some((index, ink)) = candle.recolor {
+        frame.candle_look(settings, &frame.bars[index], index, Some(ink))
+    } else if candle.merged() {
+        frame.candle_look(settings, &candle.aggregate(frame), candle.first_index, None)
+    } else {
+        let index = candle.first_index;
+        frame.candle_look(settings, &frame.bars[index], index, None)
+    };
+    let source_slot = (frame.width_for)(candle.first_index);
+    let half = if brick {
+        brick_half_width(frame.slot_width)
+    } else {
+        candle_half_width(source_slot)
+    };
+    let slot = if candle.merged() {
+        WICK_WIDTH
+    } else {
+        source_slot
+    };
+    paint_candle_in_slot(
+        frame,
+        candle.last_index,
+        candle.x,
+        half,
+        slot,
+        candle.ohlc,
+        &look,
+    );
+}
+
+/// Zoomed out far enough, several bars share a physical column. Painting each would stack shapes
+/// on top of one another or half-overlap 2 px Retina wicks into 1 px alternating stripes; each
+/// non-overlapping `wick_px` column is painted once instead, using its aggregate OHLC range.
 fn candles(frame: &SeriesFrame) {
     let style = frame.style;
     let settings = style.candle_settings().copied().unwrap_or_default();
     let brick = matches!(frame.chart_type, ChartType::Renko | ChartType::LineBreak);
     let ppp = sane_pixels_per_point(frame.painter.ctx().pixels_per_point());
     let wick_px = wick_pixels(WICK_WIDTH, ppp);
-    let mut open: Option<(f32, Candle)> = None;
+    let mut open: Option<(f32, BarColumn)> = None;
     for (index, bar) in frame.bars.iter().enumerate() {
-        let look = frame.candle_look_of(&settings, index);
-        let half = if brick {
-            brick_half_width(frame.slot_width)
-        } else {
-            candle_half_width((frame.width_for)(index))
-        };
+        if !(bar.open.is_finite()
+            && bar.high.is_finite()
+            && bar.low.is_finite()
+            && bar.close.is_finite())
+        {
+            if let Some((_, done)) = open.take() {
+                finish_candle(frame, &settings, brick, done);
+            }
+            continue;
+        }
         let (high, low) = if brick {
             (bar.high, bar.low)
         } else {
             drawn_extremes(bar.open, bar.high, bar.low, bar.close)
         };
         let x = (frame.x_for)(index);
-        let candle = Candle {
+        let candle = BarColumn::new(
             index,
             x,
-            half,
-            ohlc: [bar.open, high, low, bar.close],
-            look,
-        };
+            [bar.open, high, low, bar.close],
+            frame.recolor_of(index),
+        );
         let column = wick_column(x, wick_px, ppp);
         match open.as_mut() {
-            Some((open_column, merged)) if *open_column == column => merged.absorb(candle),
+            Some((open_column, merged)) if (column - *open_column).abs() < wick_px => {
+                merged.absorb(candle);
+            }
             _ => {
                 if let Some((_, done)) = open.replace((column, candle)) {
-                    paint_candle(frame, done.index, done.x, done.half, done.ohlc, &done.look);
+                    finish_candle(frame, &settings, brick, done);
                 }
             }
         }
     }
     if let Some((_, last)) = open {
-        paint_candle(frame, last.index, last.x, last.half, last.ohlc, &last.look);
+        finish_candle(frame, &settings, brick, last);
     }
 }
 
 /// One candle: wicks above and below the body (never through a hollow one), then the body.
-pub(crate) fn paint_candle(
+fn paint_candle_in_slot(
     frame: &SeriesFrame,
     index: usize,
     x: f32,
     half_width: f32,
+    slot_width: f32,
     ohlc: [f64; 4],
     look: &CandleLook,
 ) {
@@ -485,7 +569,7 @@ pub(crate) fn paint_candle(
         frame.y(low),
         ppp,
     );
-    let snapped = snap_candle(x, half_width, WICK_WIDTH, (frame.width_for)(index), ppp);
+    let snapped = snap_candle(x, half_width, WICK_WIDTH, slot_width, ppp);
     if let Some(wick) = look.wick {
         let tint = frame.fade(index, color(wick));
         let (left, right) = snapped.wick;
@@ -504,12 +588,16 @@ pub(crate) fn paint_candle(
         Pos2::new(snapped.body.1, rows.body.1),
     );
     if let Fill::Solid(fill) = look.body {
-        painter.rect_filled(body, 0.5, frame.fade(index, color(fill)));
+        painter.rect_filled(body, 0.0, frame.fade(index, color(fill)));
     }
-    if let Some(border) = look.border {
+    // Skip a separate border pass when the body is already filled in the exact same colour:
+    // stroking the same pixel-snapped edges twice only double-blends the outer feathered fringe.
+    if let Some(border) = look.border
+        && look.body != Fill::Solid(border)
+    {
         painter.rect_stroke(
             body,
-            0.5,
+            0.0,
             Stroke::new(1.0, frame.fade(index, color(border))),
             StrokeKind::Inside,
         );
@@ -521,30 +609,82 @@ pub(crate) fn paint_candle(
 fn ohlc_bars(frame: &SeriesFrame, high_low_only: bool) {
     let settings = frame.style.bar_settings().copied().unwrap_or_default();
     let painter = frame.painter;
+    let ppp = sane_pixels_per_point(painter.ctx().pixels_per_point());
     let tick = (frame.slot_width * 0.34).clamp(1.5, 7.0);
     let width = if settings.thin {
         1.0
     } else {
         (frame.slot_width * 0.12).clamp(1.0, 2.5)
     };
-    for (index, bar) in frame.bars.iter().enumerate() {
-        let tint = frame.fade(index, frame.ohlc_ink(&settings, index));
-        let stroke = Stroke::new(width, tint);
-        let x = (frame.x_for)(index);
-        let (high, low) = drawn_extremes(bar.open, bar.high, bar.low, bar.close);
+    let bar_px = wick_pixels(width, ppp);
+    let paint_col = |col: BarColumn| {
+        let ink = if let Some((_, ink)) = col.recolor {
+            color(ink)
+        } else {
+            color(chart::look::bar_color(
+                &settings,
+                frame.palette,
+                &col.aggregate(frame),
+                frame.previous_close_of(col.first_index),
+                None,
+            ))
+        };
+        let stroke = Stroke::new(width, frame.fade(col.last_index, ink));
+        let [open, high, low, close] = col.ohlc;
         painter.line_segment(
-            [Pos2::new(x, frame.y(high)), Pos2::new(x, frame.y(low))],
+            [
+                Pos2::new(col.x, frame.y(high)),
+                Pos2::new(col.x, frame.y(low)),
+            ],
             stroke,
         );
-        if !high_low_only && settings.ticks {
-            let open_y = frame.y(bar.open);
-            let close_y = frame.y(bar.close);
-            painter.line_segment([Pos2::new(x - tick, open_y), Pos2::new(x, open_y)], stroke);
+        if !high_low_only && settings.ticks && (!col.merged() || frame.slot_width >= 2.0) {
+            let open_y = frame.y(open);
+            let close_y = frame.y(close);
             painter.line_segment(
-                [Pos2::new(x, close_y), Pos2::new(x + tick, close_y)],
+                [Pos2::new(col.x - tick, open_y), Pos2::new(col.x, open_y)],
+                stroke,
+            );
+            painter.line_segment(
+                [Pos2::new(col.x, close_y), Pos2::new(col.x + tick, close_y)],
                 stroke,
             );
         }
+    };
+    let mut open: Option<(f32, BarColumn)> = None;
+    for (index, bar) in frame.bars.iter().enumerate() {
+        if !(bar.open.is_finite()
+            && bar.high.is_finite()
+            && bar.low.is_finite()
+            && bar.close.is_finite())
+        {
+            if let Some((_, done)) = open.take() {
+                paint_col(done);
+            }
+            continue;
+        }
+        let (high, low) = drawn_extremes(bar.open, bar.high, bar.low, bar.close);
+        let x = (frame.x_for)(index);
+        let column = wick_column(x, bar_px, ppp);
+        let next = BarColumn::new(
+            index,
+            x,
+            [bar.open, high, low, bar.close],
+            frame.recolor_of(index),
+        );
+        match open.as_mut() {
+            Some((open_column, merged)) if (column - *open_column).abs() < bar_px => {
+                merged.absorb(next);
+            }
+            _ => {
+                if let Some((_, done)) = open.replace((column, next)) {
+                    paint_col(done);
+                }
+            }
+        }
+    }
+    if let Some((_, last)) = open {
+        paint_col(last);
     }
     if high_low_only && settings.labels {
         extreme_labels(frame);
@@ -814,23 +954,94 @@ fn baseline(frame: &SeriesFrame) {
     }
 }
 
+struct ColumnBucket {
+    first_index: usize,
+    last_index: usize,
+    left: f32,
+    right: f32,
+    top: f32,
+    first_open: f64,
+    last_value: f64,
+    last_close: f64,
+    ink: Color32,
+    recolored: bool,
+    merged: bool,
+}
+
 fn columns(frame: &SeriesFrame) {
     let settings = frame.style.columns;
-    let ppp = frame.painter.ctx().pixels_per_point();
+    let ppp = sane_pixels_per_point(frame.painter.ctx().pixels_per_point());
     let foot = frame.plot.bottom();
+    let paint_bucket = |mut bucket: ColumnBucket| {
+        if bucket.merged && !bucket.recolored {
+            let previous = match bucket.first_index.checked_sub(1) {
+                Some(before) => Some(settings.source.value(&frame.bars[before])),
+                None => frame
+                    .previous_close
+                    .filter(|_| settings.source == PriceSource::Close),
+            };
+            let rising = if settings.color_by_previous_close {
+                previous.is_none_or(|prev| bucket.last_value >= prev)
+            } else {
+                bucket.last_close >= bucket.first_open
+            };
+            bucket.ink = frame.side_ink(settings.up, settings.down, rising);
+        }
+        frame.painter.rect_filled(
+            Rect::from_min_max(
+                Pos2::new(bucket.left, bucket.top),
+                Pos2::new(bucket.right, foot),
+            ),
+            0.0,
+            frame.fade(bucket.last_index, bucket.ink),
+        );
+    };
+    let mut open: Option<ColumnBucket> = None;
     for (index, bar) in frame.bars.iter().enumerate() {
         let value = settings.source.value(bar);
         if !value.is_finite() {
+            if let Some(done) = open.take() {
+                paint_bucket(done);
+            }
             continue;
         }
         let tint = frame.column_ink(&settings, index);
         let (left, right) = snap_column((frame.x_for)(index), frame.slot_width, ppp);
         let top = frame.y(value).min(foot - 1.0);
-        frame.painter.rect_filled(
-            Rect::from_min_max(Pos2::new(left, top), Pos2::new(right, foot)),
-            0.0,
-            tint,
-        );
+        let recolored = frame.recolor_of(index).is_some();
+        match open.as_mut() {
+            Some(shared) if left < shared.right - 1e-4 => {
+                shared.top = shared.top.min(top);
+                shared.last_index = index;
+                shared.last_value = value;
+                shared.last_close = bar.close;
+                if recolored {
+                    shared.ink = tint;
+                    shared.recolored = true;
+                }
+                shared.merged = true;
+            }
+            _ => {
+                if let Some(done) = open.replace(ColumnBucket {
+                    first_index: index,
+                    last_index: index,
+                    left,
+                    right,
+                    top,
+                    first_open: bar.open,
+                    last_value: value,
+                    last_close: bar.close,
+                    ink: tint,
+                    recolored,
+                    merged: false,
+                }) {
+                    paint_bucket(done);
+                }
+            }
+        }
+    }
+    if let Some(last) = open {
+        paint_bucket(last);
     }
 }
 
@@ -1008,7 +1219,18 @@ mod tests {
         style: &ChartStyle,
         source: &[Kline],
         bars: &[Kline],
+        geometry: (f32, f32),
+    ) -> Vec<Shape> {
+        painted_with_recolor(chart_type, style, source, bars, geometry, None)
+    }
+
+    fn painted_with_recolor(
+        chart_type: ChartType,
+        style: &ChartStyle,
+        source: &[Kline],
+        bars: &[Kline],
         (slot, ppp): (f32, f32),
+        recolor: Option<&dyn Fn(usize) -> Option<Color32>>,
     ) -> Vec<Shape> {
         let ctx = egui::Context::default();
         ctx.set_pixels_per_point(ppp);
@@ -1037,7 +1259,7 @@ mod tests {
                 palette: Palette::new([0, 200, 0], [200, 0, 0]),
                 style,
                 chart_type,
-                recolor: None,
+                recolor,
                 price_format: PriceFormat::AUTO,
             });
         });
@@ -1177,20 +1399,34 @@ mod tests {
     #[test]
     fn a_hollow_candle_leaves_its_body_unfilled_and_a_filled_one_does_not() {
         let rising = vec![bar(0, 100.0, 104.0, 98.0, 103.0, 1.0)];
-        let filled = shapes(
+        let filled = painted(
             ChartType::Candles,
             &styled(ChartType::Candles),
             &rising,
             &rising,
+            (40.0, 1.0),
         );
-        let hollow = shapes(
+        let hollow = painted(
             ChartType::HollowCandles,
             &styled(ChartType::HollowCandles),
             &rising,
             &rising,
+            (40.0, 1.0),
         );
-        // Both draw two wick halves and the body's border; only the filled one paints the body.
-        assert_eq!(filled, hollow + 1);
+        let (filled_rects, filled_outlines) = rects(&filled);
+        let (hollow_rects, hollow_outlines) = rects(&hollow);
+        // Filled candle: two wick halves + solid body, with no redundant same-colour border stroke.
+        assert_eq!((filled_rects.len(), filled_outlines.len()), (3, 0));
+        // Hollow candle: two wick halves + outlined body, leaving the interior unfilled.
+        assert_eq!((hollow_rects.len(), hollow_outlines.len()), (2, 1));
+
+        // A distinct border colour still draws its own inside stroke over a solid body.
+        let mut custom = styled(ChartType::Candles);
+        custom.candles.up_border = Some([10, 20, 30, 255]);
+        let outlined = painted(ChartType::Candles, &custom, &rising, &rising, (40.0, 1.0));
+        let (outlined_rects, outlined_strokes) = rects(&outlined);
+        assert_eq!((outlined_rects.len(), outlined_strokes.len()), (3, 1));
+
         let look = chart::look::hollow_look(
             &CandleSettings::default(),
             Palette::new([0, 200, 0], [200, 0, 0]),
@@ -1402,9 +1638,124 @@ mod tests {
         assert_eq!(
             body.fill,
             Color32::from_rgb(200, 0, 0),
-            "the later bar falls"
+            "the combined range falls from 100.0 to 97.5"
         );
-        assert_eq!(shapes.len(), 4);
+        assert_eq!(shapes.len(), 3);
+
+        // Three rising bars followed by a tiny pullback still closed well above the bucket's open:
+        // aggregate OHLC keeps the column rising instead of flipping red on the last bar.
+        let net_up = [
+            bar(0, 100.0, 105.5, 99.5, 105.0, 1.0),
+            bar(1, 105.0, 108.5, 104.5, 108.0, 1.0),
+            bar(2, 108.0, 110.5, 107.5, 110.0, 1.0),
+            bar(3, 110.0, 110.2, 109.0, 109.5, 1.0),
+        ];
+        let merged_up = painted(
+            ChartType::Candles,
+            &styled(ChartType::Candles),
+            &net_up,
+            &net_up,
+            (0.25, 1.0),
+        );
+        let (filled_up, _) = rects(&merged_up);
+        let [_, _, up_body] = &filled_up[..] else {
+            panic!("expected two wicks and a body, got {}", filled_up.len());
+        };
+        assert_eq!(up_body.fill, Color32::from_rgb(0, 200, 0));
+        assert_eq!(up_body.rect.min.y, scale.y(109.5).round());
+        assert_eq!(up_body.rect.max.y, scale.y(100.0).round());
+    }
+
+    #[test]
+    fn dense_columns_keep_the_latest_script_color_with_one_lookup_per_bar() {
+        let bars = [
+            bar(0, 100.0, 105.0, 98.0, 103.0, 1.0),
+            bar(1, 103.0, 104.0, 101.0, 102.0, 1.0),
+            bar(2, 102.0, 103.0, 100.0, 101.0, 1.0),
+            bar(3, 101.0, 102.0, 96.0, 97.0, 1.0),
+        ];
+        let ink = Color32::from_rgb(110, 90, 220);
+        for kind in [ChartType::Candles, ChartType::Bars] {
+            let calls = std::cell::Cell::new(0);
+            let recolor = |index| {
+                calls.set(calls.get() + 1);
+                match index {
+                    0 => Some(Color32::YELLOW),
+                    1 => Some(ink),
+                    _ => None,
+                }
+            };
+            let shapes = painted_with_recolor(
+                kind,
+                &styled(kind),
+                &bars,
+                &bars,
+                (0.25, 1.0),
+                Some(&recolor),
+            );
+            assert_eq!(calls.get(), bars.len(), "{kind:?}");
+            if kind == ChartType::Candles {
+                let (filled, _) = rects(&shapes);
+                assert_eq!(filled.len(), 3);
+                assert!(filled.iter().all(|rect| rect.fill == ink));
+            } else {
+                let [Shape::LineSegment { stroke, .. }] = shapes.as_slice() else {
+                    panic!("expected one OHLC column");
+                };
+                assert_eq!(stroke.color, ink);
+            }
+        }
+    }
+
+    #[test]
+    fn dense_retina_candles_and_bars_never_half_overlap_neighbouring_columns() {
+        let bars: Vec<Kline> = (0..800)
+            .map(|index| {
+                let open = 100.0 + ((index % 7) as f64 - 3.0);
+                let close = if index % 2 == 0 {
+                    open + 1.5
+                } else {
+                    open - 1.5
+                };
+                bar(index, open, open + 2.5, open - 2.5, close, 1.0)
+            })
+            .collect();
+        for slot in [0.25_f32, 0.6, 0.9, 1.3] {
+            let shapes = painted(
+                ChartType::Candles,
+                &styled(ChartType::Candles),
+                &bars,
+                &bars,
+                (slot, 2.0),
+            );
+            let (filled, _) = rects(&shapes);
+            // Every third rect (or every body wider/taller) shares its column's x span; consecutive
+            // columns must never overlap in x on a 2x Retina grid.
+            let mut columns: Vec<(f32, f32)> = Vec::new();
+            for rect in &filled {
+                let span = (rect.rect.min.x, rect.rect.max.x);
+                if columns.last().copied() != Some(span) {
+                    columns.push(span);
+                }
+            }
+            for pair in columns.windows(2) {
+                assert!(
+                    pair[1].0 >= pair[0].1 - 1e-4,
+                    "slot {slot}: column {:?} overlaps {:?}",
+                    pair[1],
+                    pair[0]
+                );
+            }
+        }
+        // Dense OHLC bars and Columns are also bounded by physical columns.
+        for kind in [ChartType::Bars, ChartType::Columns] {
+            let painted_shapes = painted(kind, &styled(kind), &bars, &bars, (0.25, 2.0));
+            assert!(
+                painted_shapes.len() <= 800,
+                "{kind:?}: {} shapes",
+                painted_shapes.len()
+            );
+        }
     }
 
     #[test]

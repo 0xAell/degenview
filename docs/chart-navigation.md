@@ -57,10 +57,10 @@ measurement](drawing-tools.md) leaves the axes and panes to be dragged.
 | Reset button | Both of the above. |
 | Alt+R (⌥R), the plot or time-axis menu's Reset chart view | The same, on the focused chart (the menu: the clicked one). Linked charts follow all three. A text field keeps the key. |
 | Scroll / zoom buttons | As before; the scroll buttons stop at the newest bar, only a drag goes on into empty space. |
-| Wheel | Zoom the bars about the right edge, as the time-axis drag and the zoom buttons do (`HorizontalViewport::zoom_at` with the anchor at 1, which is `set_visible`). |
-| Ctrl/⌘ + wheel, trackpad pinch | Zoom the bars about the pointer: the bar under it stays under it (`zoom_at`; `f` is the pointer's fraction of the plot's width, `right_offset += (1 − f)(S − S′)` for `S` slots before and `S′` after, the offset moved before it is clamped). Ctrl/⌘ + wheel steps as the plain wheel does; a pinch is egui's zoom factor (spreading shows fewer bars). A pointer off the plot zooms about the right edge. |
+| Wheel | Zoom the bars continuously about the right edge (`HorizontalViewport::zoom_span_at` with the anchor at 1, keeping `horizontal.visible` rounded for saved layouts while projecting the exact sub-bar span through `canvas::visible_window_span`). |
+| Ctrl/⌘ + wheel, trackpad pinch | Zoom the bars continuously about the pointer: the bar under it stays under it without whole-bar rounding wobble (`zoom_span_at`; `f` is the pointer's fraction of the plot's width, `right_offset += (1 − f)(S − S′)` for exact unrounded slot spans `S` before and `S′` after, the offset moved before it is clamped). Ctrl/⌘ + wheel steps as the plain wheel does; a pinch is egui's zoom factor (spreading shows fewer bars). A pointer off the plot zooms about the right edge. |
 | Wheel, Ctrl/⌘ + wheel or pinch over the price axis | Stretches the price range (`VerticalViewport::stretch`, applied to the current range for each event; wheeling up makes the candles taller like dragging up). Autoscale stays on; a manual range scales about its centre. The time is left alone. |
-| Sideways trackpad swipe | Scrolls through time (swiping right shows older bars). Mostly vertical swipes still zoom. |
+| Sideways trackpad swipe, Shift + wheel | Scrolls directly through time without extra smoothing lag (swiping right or Shift + wheeling up shows older bars). An active two-finger trackpad gesture (`TouchPhase::Start` through `End`) locks cleanly to horizontal pan or vertical zoom so diagonal finger jitter mid-swipe does not rescale the chart. |
 | Escape during a drag | The view returns to where the press found it; the rest of the drag is ignored. The Escape is reported as consumed so nothing else answers it. |
 | Cursor | The chosen cursor's pointer over the plot (crosshair for Cross, hidden for Dot, the platform arrow for Arrow, unless a drawing chose one; [Chart cursors](chart-cursors.md)), a grabbing hand while panning, resize arrows on the axes. |
 
@@ -93,7 +93,9 @@ Checked in virtual machines: Edge and tradingview.com on Windows 11 (100% and 15
 lines settings 0 to "one screen": no correction for the scale), and Firefox on Fedora (Wayland,
 132 pixels a notch, a full step). Not compared: trackpads on Windows and Linux, X11, Chromium on
 Linux, the pinch, and the sideways swipe (TradingView scrolls 80 points per 100 pixels; here it is
-100). Bars are whole here, so a single slow macOS notch may only show with the next one.
+100). Live projection uses the unrounded `f64` span (`visible_window_span`), so even a slow sub-bar
+macOS trackpad or wheel delta glides every frame while `horizontal.visible` stays rounded to the
+nearest whole bar.
 
 ## Zoom In
 

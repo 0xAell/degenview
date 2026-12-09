@@ -90,6 +90,23 @@ impl Selection {
     pub fn needs_gpu(&self) -> bool {
         self.needs_gpu
     }
+
+    /// Hardware MSAA samples for the chosen backend.
+    pub fn multisampling(&self) -> u16 {
+        msaa_samples(self.backends)
+    }
+}
+
+/// Hardware MSAA sample count for `backends`. On macOS Metal, 4x MSAA resolves in Apple Silicon
+/// tile memory and anti-aliases un-feathered triangle meshes (area charts, Bollinger channels,
+/// baseline fills and drawing bands); other backends stay at 0 so older drivers need no MSAA
+/// surface support.
+pub const fn msaa_samples(backends: Backends) -> u16 {
+    if cfg!(target_os = "macos") && backends.contains(Backends::METAL) {
+        4
+    } else {
+        0
+    }
 }
 
 /// An adapter that draws on the CPU. Windows' own is also recognised by name, because OpenGL on top
@@ -541,6 +558,11 @@ mod tests {
         assert_eq!(
             configured.surface,
             GraphicsPrefs::default().surface_config()
+        );
+        assert_eq!(selection.multisampling(), 0);
+        assert_eq!(
+            Selection::from_env(Backends::METAL).multisampling(),
+            if cfg!(target_os = "macos") { 4 } else { 0 }
         );
     }
 }
