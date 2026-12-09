@@ -7,12 +7,17 @@ use super::*;
 use crate::model::ChartCanvas;
 use crate::model::chart::kind::{ChartType, PriceSource};
 use crate::model::overlay::feed::{OverlayFeed, OverlayStatus};
-use crate::model::overlay::{OverlayId, OverlayList, OverlayScale, ScaleChoice};
+use crate::model::overlay::{OverlayId, OverlayList, OverlayScale, PALETTE, ScaleChoice};
 use degenview_market_core::InstrumentId;
 use eframe::egui::epaint::{ClippedShape, PathShape};
 
 /// The colour of the first overlay added.
-const FIRST: Color32 = Color32::from_rgb(0x29, 0x62, 0xFF);
+const FIRST: Color32 = overlay_color(PALETTE[0]);
+
+const fn overlay_color(hex: u32) -> Color32 {
+    let color = crate::model::editor_theme::Rgba::hex(hex);
+    Color32::from_rgb(color.r, color.g, color.b)
+}
 
 fn candle(open_time: i64, close: f64) -> Kline {
     Kline {
@@ -574,8 +579,11 @@ fn the_crosshair_names_a_market_with_nothing_in_view_and_gives_it_a_dash() {
     ]);
     chart.crosshair = Some(crosshair_at(&chart, 0.5));
     let shapes = settle(&mut chart);
-    let orange = Color32::from_rgb(0xFF, 0x98, 0x00);
-    assert!(lines(&shapes, orange).is_empty(), "nothing of it is drawn");
+    let old_color = overlay_color(PALETTE[1]);
+    assert!(
+        lines(&shapes, old_color).is_empty(),
+        "nothing of it is drawn"
+    );
     let (drawn, _) = chart.draw();
     let texts: Vec<_> = drawn
         .texts
