@@ -41,12 +41,14 @@ pub enum KeyState {
 }
 
 pub struct SealKeyStore {
-    backend: Box<dyn KeyBackend>,
+    backend: Option<Box<dyn KeyBackend>>,
 }
 
 impl SealKeyStore {
     pub fn with_backend(backend: Box<dyn KeyBackend>) -> Self {
-        Self { backend }
+        Self {
+            backend: Some(backend),
+        }
     }
 
     /// The Keychain service the key lives under, for messages.
@@ -59,26 +61,41 @@ impl SealKeyStore {
         Self::with_backend(Box::new(KeychainBackend))
     }
 
+    /// Secret storage is intentionally unavailable in an isolated bundle.
+    pub fn unavailable() -> Self {
+        Self { backend: None }
+    }
+
+    fn backend(&self) -> Result<&dyn KeyBackend, SecretStoreError> {
+        self.backend
+            .as_deref()
+            .ok_or_else(|| SecretStoreError("MCP seal key storage is unavailable".to_owned()))
+    }
+
     /// Reads the key. The first read after a launch may raise a Keychain prompt.
     pub fn load(&self) -> KeyState {
-        match self.backend.read(SCOPE, ACCOUNT) {
+        let Ok(backend) = self.backend() else {
+            return KeyState::Unreadable;
+        };
+        match backend.read(SCOPE, ACCOUNT) {
             Some(text) => hex_decode_array::<KEY_BYTES>(&text)
                 .map_or(KeyState::Unreadable, |key| KeyState::Ready(SealKey(key))),
-            None if self.backend.exists(SCOPE, ACCOUNT) => KeyState::Unreadable,
+            None if backend.exists(SCOPE, ACCOUNT) => KeyState::Unreadable,
             None => KeyState::Missing,
         }
     }
 
     /// Makes a new random key and saves it. Never replaces an item that is already there.
     pub fn create(&self) -> Result<SealKey, SecretStoreError> {
+        let backend = self.backend()?;
         let mut key = [0u8; KEY_BYTES];
         getrandom::fill(&mut key).map_err(|error| SecretStoreError(error.to_string()))?;
-        if self.backend.exists(SCOPE, ACCOUNT) {
+        if backend.exists(SCOPE, ACCOUNT) {
             return Err(SecretStoreError(
                 "the MCP seal key already exists".to_owned(),
             ));
         }
-        self.backend.write(SCOPE, ACCOUNT, &hex(&key))?;
+        backend.write(SCOPE, ACCOUNT, &hex(&key))?;
         Ok(SealKey(key))
     }
 
@@ -90,16 +107,19 @@ impl SealKeyStore {
     /// report "nothing changed" from then on. There is deliberately no read-back here: a read that
     /// fails right after a good write would look like a failed rotation when it is not.
     pub fn rotate(&self) -> Result<SealKey, SecretStoreError> {
+        let backend = self.backend()?;
         let mut key = [0u8; KEY_BYTES];
         getrandom::fill(&mut key).map_err(|error| SecretStoreError(error.to_string()))?;
-        self.backend.write(SCOPE, ACCOUNT, &hex(&key))?;
+        backend.write(SCOPE, ACCOUNT, &hex(&key))?;
         Ok(SealKey(key))
     }
 
     /// Removes the key, to put a test in the "key lost" state.
     #[cfg(test)]
     pub fn delete(&self) {
-        let _ = self.backend.delete(SCOPE, ACCOUNT);
+        let _ = self
+            .backend()
+            .and_then(|backend| backend.delete(SCOPE, ACCOUNT));
     }
 }
 
@@ -110,6 +130,14 @@ mod tests {
 
     fn store() -> SealKeyStore {
         SealKeyStore::with_backend(Box::new(MemoryBackend::default()))
+    }
+
+    #[test]
+    fn an_unavailable_store_cannot_read_or_create_a_trust_key() {
+        let store = SealKeyStore::unavailable();
+        assert_eq!(store.load(), KeyState::Unreadable);
+        assert!(store.create().is_err());
+        assert!(store.rotate().is_err());
     }
 
     #[test]

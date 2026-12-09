@@ -50,7 +50,8 @@ build at launch without a profile that grants it.
 
 When repackaging a separate local build, set `DEGENVIEW_APP_ID` while compiling and use that same
 identifier in the app's `Info.plist`. This gives the local bundle its own settings, database
-and cache.
+and cache. Running such a bundle with `DEGENVIEW_NO_KEYCHAIN=1` leaves MCP unavailable so it can
+open without accessing the signed app's secure storage.
 
 ```bash
 DEGENVIEW_CODESIGN_IDENTITY="Developer ID Application: Example (TEAMID)" \

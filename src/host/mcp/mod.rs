@@ -120,13 +120,19 @@ impl McpHost {
     /// `wake` runs a UI frame when a request is queued.
     pub fn load(store: SharedStore, wake: Arc<dyn Fn() + Send + Sync>) -> Self {
         let env_set = std::env::var_os("DEGENVIEW_NO_KEYCHAIN").is_some();
-        let keys = (!sealing_disabled(
-            cfg!(test),
-            cfg!(debug_assertions),
-            cfg!(feature = "dev-unsealed-mcp"),
-            env_set,
-        ))
-        .then(SealKeyStore::system);
+        let keys = if crate::paths::SEPARATE_BUNDLE && env_set {
+            // An isolated bundle cannot use the signed app's seal key. An unreadable key
+            // keeps MCP off without prompting, including for a copied sealed profile.
+            Some(SealKeyStore::unavailable())
+        } else {
+            (!sealing_disabled(
+                cfg!(test),
+                cfg!(debug_assertions),
+                cfg!(feature = "dev-unsealed-mcp"),
+                env_set,
+            ))
+            .then(SealKeyStore::system)
+        };
         Self::load_with_keys(store, wake, keys)
     }
 

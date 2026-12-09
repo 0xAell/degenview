@@ -4,11 +4,13 @@
 
 use std::path::PathBuf;
 
+const BUNDLE_OVERRIDE: Option<&str> = option_env!("DEGENVIEW_APP_ID");
 /// The window application id and the storage namespace for a separately bundled build.
-pub(crate) const APP_ID: &str = match option_env!("DEGENVIEW_APP_ID") {
+pub(crate) const APP_ID: &str = match BUNDLE_OVERRIDE {
     Some(id) => id,
     None => "es.nico.degenview",
 };
+pub(crate) const SEPARATE_BUNDLE: bool = BUNDLE_OVERRIDE.is_some();
 
 /// The app's data directory: `~/Library/Application Support` on macOS, `%APPDATA%` on Windows,
 /// `$XDG_DATA_HOME` (or `~/.local/share`) elsewhere.
