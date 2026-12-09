@@ -16,11 +16,19 @@ impl Chart {
         self.own_timeframe.unwrap_or(shared)
     }
 
-    /// Drops the candles of the timeframe the chart was on and asks for `timeframe`'s.
+    /// Switches to `timeframe`: snapshots the outgoing timeframe into the per-chart warm cache,
+    /// restores `timeframe` synchronously when already visited (refreshing quietly in the
+    /// background if needed so the plot never flashes blank), and fetches cold otherwise.
     pub(super) fn reload(&mut self, timeframe: Timeframe, ctx: &egui::Context) {
+        self.remember_current_timeframe();
         self.chart.reset_view();
         self.forget_candles();
-        self.fetch(timeframe, ctx);
+        match self.restore_cached_timeframe(timeframe) {
+            Some(true) | None => self.fetch(timeframe, ctx),
+            Some(false) => {
+                self.last_fetch = std::time::Instant::now();
+            }
+        }
     }
 }
 

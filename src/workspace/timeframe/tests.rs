@@ -560,3 +560,38 @@ fn the_mcp_answers_follow_each_charts_timeframe() {
         "the person's switch stays as it was"
     );
 }
+
+#[test]
+fn revisiting_a_loaded_timeframe_restores_candles_instantly_and_market_switch_clears_them() {
+    let ctx = egui::Context::default();
+    let (mut workspace, first, _) = rig(&ctx);
+    workspace.set_sync(UNLINKED, &ctx);
+
+    // Load 1h candles through `note_arrival` (as `receive_fetch` does).
+    answer(&mut workspace, 0, series(HOUR, 0, 48));
+    workspace.charts[0].note_arrival(Timeframe::HOUR_1, 48 * HOUR);
+
+    // Switch to 1D and load 1D candles.
+    workspace.pick_timeframe(Timeframe::DAY_1, &ctx);
+    assert!(
+        workspace.charts[0].candles.is_empty(),
+        "unvisited timeframe fetches"
+    );
+    answer(&mut workspace, 0, series(24 * HOUR, 0, 5));
+    workspace.charts[0].note_arrival(Timeframe::DAY_1, 5 * 24 * HOUR);
+
+    // Flipping back to 1h restores all 48 candles synchronously on the same frame (zero flicker).
+    workspace.pick_timeframe(Timeframe::HOUR_1, &ctx);
+    assert_eq!(workspace.charts[0].candles.len(), 48);
+    assert!(!workspace.charts[0].loading);
+
+    // Switching to another symbol clears the per-chart timeframe cache completely.
+    let other = crate::model::watchlist::WatchlistInstrument::new(
+        InstrumentId::new(DataSource::DexScreener, "another"),
+        "another",
+        "another",
+    );
+    workspace.switch_chart(first, &other, &ctx);
+    assert!(workspace.charts[0].candles.is_empty());
+    assert!(workspace.charts[0].timeframe_cache.is_empty());
+}

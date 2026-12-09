@@ -105,11 +105,15 @@ impl ChartCard {
         crate::ui::chart::cmc_gauge::paint(ui, painter, self.below_header(plot), symbol, reading)
     }
 
+    /// Seconds an active empty-plot load waits on a live window clock before painting the large
+    /// centered spinner, preventing 2–4 frame flashes on fast cached/network timeframe switches.
+    const LOADING_SPINNER_DELAY_SECS: f64 = 0.14;
+
     /// What stands in for the chart when there is nothing to plot: a provider error, the replay
     /// gap note, the active loading indicator, nothing (an empty completed response), or the CMC
     /// gauge. `true` when it did, and the frame ends there.
     pub(super) fn paint_placeholder(
-        &self,
+        &mut self,
         ui: &egui::Ui,
         response: &Response,
         painter: &egui::Painter,
@@ -119,6 +123,7 @@ impl ChartCard {
         if let Some(error) = args.error
             && args.candles.is_empty()
         {
+            self.loading_since = None;
             painter.text(
                 rect.center(),
                 Align2::CENTER_CENTER,
@@ -130,6 +135,7 @@ impl ChartCard {
         }
         if args.candles.is_empty() {
             if let Some(gap) = self.replay_gap {
+                self.loading_since = None;
                 let note = match gap {
                     ReplayGap::Loading => {
                         tr!("Loading older candles for the replay\u{2026}").to_owned()
@@ -147,14 +153,37 @@ impl ChartCard {
                     theme::text_secondary(),
                 );
             } else if args.loading {
-                crate::ui::kit::loading::message(
-                    ui,
-                    self.below_header(rect),
-                    tr!("Loading\u{2026}"),
-                );
+                let now = ui.input(|input| input.time);
+                // Headless single-frame renders have `time == 0.0` and draw immediately; live
+                // windows (`time > 0.0`) wait a brief grace period so fast responses never flicker.
+                let show_now = if now > 0.0 {
+                    let start = *self.loading_since.get_or_insert(now);
+                    let elapsed = (now - start).max(0.0);
+                    if elapsed < Self::LOADING_SPINNER_DELAY_SECS {
+                        ui.ctx()
+                            .request_repaint_after(std::time::Duration::from_secs_f64(
+                                Self::LOADING_SPINNER_DELAY_SECS - elapsed,
+                            ));
+                        false
+                    } else {
+                        true
+                    }
+                } else {
+                    true
+                };
+                if show_now {
+                    crate::ui::kit::loading::message(
+                        ui,
+                        self.below_header(rect),
+                        tr!("Loading\u{2026}"),
+                    );
+                }
+            } else {
+                self.loading_since = None;
             }
             return true;
         }
+        self.loading_since = None;
         if draws_gauge(args.symbol, args.source) {
             if let Some(reading) = crate::service::cmc_latest_reading(args.symbol) {
                 let description = self.paint_gauge(ui, painter, rect, args.symbol, &reading);
@@ -970,9 +999,12 @@ mod tests {
 
     #[test]
     fn an_empty_chart_distinguishes_loading_empty_and_error_states() {
-        let render = |candles: &[Kline], loading: bool, error: Option<&ProviderError>| {
+        let render_at = |card: &mut ChartCard,
+                         time: f64,
+                         candles: &[Kline],
+                         loading: bool,
+                         error: Option<&ProviderError>| {
             let ctx = egui::Context::default();
-            let mut card = ChartCard::default();
             let indicators = IndicatorConfig::default();
             let drawings = Vec::new();
             let mut replay = ReplayChartFrame {
@@ -983,6 +1015,7 @@ mod tests {
             };
             let raw = egui::RawInput {
                 screen_rect: Some(Rect::from_min_size(Pos2::ZERO, Vec2::new(640.0, 360.0))),
+                time: Some(time),
                 ..egui::RawInput::default()
             };
             let mut output = ctx.run_ui(raw, |ui| {
@@ -1019,13 +1052,22 @@ mod tests {
             (output.shapes.len(), texts)
         };
 
-        let (empty_shapes, empty_texts) = render(&[], false, None);
+        let mut card = ChartCard::default();
+        let (empty_shapes, empty_texts) = render_at(&mut card, 1.0, &[], false, None);
         assert!(
             empty_texts.is_empty(),
             "completed empty fetch shows no loading text"
         );
 
-        let (loading_shapes, loading_texts) = render(&[], true, None);
+        // First frame of loading (`t = 1.0s`) suppresses the spinner inside the 140 ms grace window.
+        let (_, grace_texts) = render_at(&mut card, 1.0, &[], true, None);
+        assert!(
+            grace_texts.is_empty(),
+            "spinner stays hidden during anti-flicker grace window"
+        );
+
+        // Past the 140 ms grace window (`t = 1.2s`), the loading indicator paints.
+        let (loading_shapes, loading_texts) = render_at(&mut card, 1.2, &[], true, None);
         assert!(
             loading_shapes > empty_shapes,
             "loading paints the indicator"
@@ -1038,7 +1080,7 @@ mod tests {
         );
 
         let err = ProviderError::refused(DataSource::Binance, "down");
-        let (_, error_texts) = render(&[], true, Some(&err));
+        let (_, error_texts) = render_at(&mut card, 1.3, &[], true, Some(&err));
         assert!(
             !error_texts
                 .iter()
@@ -1048,7 +1090,7 @@ mod tests {
         assert!(!error_texts.is_empty());
 
         let loaded = [candle(0, 59_999), candle(60_000, 119_999)];
-        let (_, refresh_texts) = render(&loaded, true, None);
+        let (_, refresh_texts) = render_at(&mut card, 1.4, &loaded, true, None);
         assert!(
             !refresh_texts
                 .iter()

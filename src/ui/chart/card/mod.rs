@@ -439,6 +439,9 @@ pub struct ChartCard {
     zoom_exact: f64,
     /// Active two-finger trackpad scroll session, locking horizontal pan vs vertical zoom.
     wheel_session: navigation::TrackpadSession,
+    /// `input.time` when the current empty-plot loading state began, delaying the large spinner
+    /// slightly on live frames so fast timeframe/symbol switches do not flash.
+    loading_since: Option<f64>,
     /// The workspace's Select portion mode is on: the pointer is the selection's, not the
     /// chart's. View state, never saved.
     snapshot_select: bool,
@@ -584,6 +587,7 @@ impl Default for ChartCard {
             zoom: zoom_rect::ZoomTool::default(),
             zoom_exact: 0.0,
             wheel_session: navigation::TrackpadSession::default(),
+            loading_since: None,
             snapshot_select: false,
             cursor: crate::model::CursorMode::default(),
             dot_shown: false,

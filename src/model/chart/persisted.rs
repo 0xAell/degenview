@@ -430,20 +430,25 @@ mod tests {
     #[test]
     fn a_saved_chart_refreshes_only_the_legacy_default_palette() {
         let mut saved = chart();
-        saved.appearance.bullish = [8, 153, 129];
-        saved.appearance.bearish = [242, 54, 69];
-        saved.appearance.style.candles.down_wick = Some([242, 54, 69, 255]);
-        let restored: PersistedChart =
-            serde_json::from_str(&serde_json::to_string(&saved).unwrap()).unwrap();
-        assert_eq!(
-            restored.appearance.bullish,
-            ChartAppearance::DEFAULT_BULLISH
-        );
-        assert_eq!(
-            restored.appearance.bearish,
-            ChartAppearance::DEFAULT_BEARISH
-        );
-        assert_eq!(restored.appearance.style, saved.appearance.style);
+        for (bullish, bearish) in [
+            ([8, 153, 129], [242, 54, 69]),
+            ([38, 166, 154], [239, 83, 80]),
+        ] {
+            saved.appearance.bullish = bullish;
+            saved.appearance.bearish = bearish;
+            saved.appearance.style.candles.down_wick = Some([242, 54, 69, 255]);
+            let restored: PersistedChart =
+                serde_json::from_str(&serde_json::to_string(&saved).unwrap()).unwrap();
+            assert_eq!(
+                restored.appearance.bullish,
+                ChartAppearance::DEFAULT_BULLISH
+            );
+            assert_eq!(
+                restored.appearance.bearish,
+                ChartAppearance::DEFAULT_BEARISH
+            );
+            assert_eq!(restored.appearance.style, saved.appearance.style);
+        }
 
         saved.appearance.bearish = [210, 90, 70];
         let restored: PersistedChart =

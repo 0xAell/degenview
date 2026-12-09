@@ -89,9 +89,10 @@ impl ChartCard {
         let (Some(first), Some(last)) = (shown.first(), shown.last()) else {
             return;
         };
+        let ppp = painter.ctx().pixels_per_point();
         let mut ends: Vec<(f32, &SeriesLine)> = Vec::new();
         for line in &self.series {
-            let mut previous: Option<Pos2> = None;
+            let mut points = Vec::new();
             for candle in self
                 .series_points(line)
                 .filter(|candle| (first.open_time..=last.open_time).contains(&candle.open_time))
@@ -99,13 +100,13 @@ impl ChartCard {
                 let index = shown
                     .partition_point(|shown| shown.open_time < candle.open_time)
                     .min(shown.len() - 1);
-                let point = Pos2::new(x_for(index), scale.y(candle.close));
-                if let Some(previous) = previous {
-                    painter.line_segment([previous, point], Stroke::new(1.5, line.color));
-                }
-                previous = Some(point);
+                points.push(Pos2::new(x_for(index), scale.y(candle.close)));
             }
-            if let Some(end) = previous {
+            if let Some(&end) = points.last() {
+                let compact = series::decimate_run(&points, ppp);
+                if compact.len() >= 2 {
+                    painter.add(egui::Shape::line(compact, Stroke::new(1.5, line.color)));
+                }
                 ends.push((end.y, line));
             }
         }
@@ -225,14 +226,21 @@ impl ChartCard {
         values: &[Option<f64>],
     ) {
         let stroke = Stroke::new(1.5, theme::EMA);
-        let mut previous: Option<Pos2> = None;
-        for (index, value) in values.iter().enumerate() {
-            let Some(value) = value else { continue };
-            let point = Pos2::new(x_for(index), scale.y(*value));
-            if let Some(previous) = previous {
-                painter.line_segment([previous, point], stroke);
+        let ppp = painter.ctx().pixels_per_point();
+        let points: Vec<Option<Pos2>> = values
+            .iter()
+            .enumerate()
+            .map(|(index, value)| {
+                value
+                    .filter(|v| v.is_finite())
+                    .map(|v| Pos2::new(x_for(index), scale.y(v)))
+            })
+            .collect();
+        for run in series::runs(&points) {
+            let compact = series::decimate_run(&run, ppp);
+            if compact.len() >= 2 {
+                painter.add(egui::Shape::line(compact, stroke));
             }
-            previous = Some(point);
         }
     }
 
@@ -243,18 +251,23 @@ impl ChartCard {
         scale: &PriceScale,
         bands: &BollingerSeries,
     ) {
-        let mut upper_points = Vec::new();
-        let mut lower_points = Vec::new();
+        let mut raw_upper = Vec::new();
+        let mut raw_lower = Vec::new();
         for index in 0..bands.upper.len() {
-            if let (Some(upper), Some(lower)) = (bands.upper[index], bands.lower[index]) {
+            if let (Some(upper), Some(lower)) = (bands.upper[index], bands.lower[index])
+                && upper.is_finite()
+                && lower.is_finite()
+            {
                 let x = x_for(index);
-                upper_points.push(Pos2::new(x, scale.y(upper)));
-                lower_points.push(Pos2::new(x, scale.y(lower)));
+                raw_upper.push(Pos2::new(x, scale.y(upper)));
+                raw_lower.push(Pos2::new(x, scale.y(lower)));
             }
         }
-        if upper_points.len() < 2 {
+        if raw_upper.len() < 2 {
             return;
         }
+        let ppp = painter.ctx().pixels_per_point();
+        let (upper_points, lower_points) = series::decimate_band(&raw_upper, &raw_lower, ppp);
 
         // Tint the channel as a strip of quads. One `PathShape` around the whole band is a
         // concave polygon, which egui fills as a fan from its first vertex, so it paints
@@ -273,26 +286,25 @@ impl ChartCard {
         painter.add(egui::Shape::mesh(channel));
 
         let rail = Stroke::new(1.0, theme::with_alpha_byte(theme::BOLLINGER, 180));
-        for pair in upper_points.windows(2) {
-            painter.line_segment([pair[0], pair[1]], rail);
-        }
-        for pair in lower_points.windows(2) {
-            painter.line_segment([pair[0], pair[1]], rail);
-        }
+        painter.add(egui::Shape::line(upper_points, rail));
+        painter.add(egui::Shape::line(lower_points, rail));
 
-        let mut previous: Option<Pos2> = None;
-        for (index, value) in bands.middle.iter().enumerate() {
-            let Some(value) = value else { continue };
-            let point = Pos2::new(x_for(index), scale.y(*value));
-            if let Some(previous) = previous {
-                painter.add(egui::Shape::dashed_line(
-                    &[previous, point],
-                    Stroke::new(1.0, theme::with_alpha_byte(theme::BOLLINGER, 115)),
-                    4.0,
-                    3.0,
-                ));
+        let mid_stroke = Stroke::new(1.0, theme::with_alpha_byte(theme::BOLLINGER, 115));
+        let middle_points: Vec<Option<Pos2>> = bands
+            .middle
+            .iter()
+            .enumerate()
+            .map(|(index, value)| {
+                value
+                    .filter(|v| v.is_finite())
+                    .map(|v| Pos2::new(x_for(index), scale.y(v)))
+            })
+            .collect();
+        for run in series::runs(&middle_points) {
+            let compact = series::decimate_run(&run, ppp);
+            if compact.len() >= 2 {
+                painter.extend(canvas::dashed(&compact, mid_stroke, 4.0, 3.0));
             }
-            previous = Some(point);
         }
     }
 

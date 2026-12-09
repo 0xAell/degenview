@@ -72,12 +72,12 @@ fn with_opacity(color: Color32, opacity: f32) -> Color32 {
     Color32::from_rgba_unmultiplied(r, g, b, (f32::from(a) * opacity).round() as u8)
 }
 
-/// The blue the line family defaults to, lifted a little on dark backgrounds.
+/// The default line/area tint: Hyperliquid mint-cyan on dark backgrounds, deep teal on light.
 pub fn line_default() -> Rgba {
     if theme::is_light() {
-        [41, 98, 255, 255]
+        [32, 128, 116, 255]
     } else {
-        [76, 141, 255, 255]
+        [80, 210, 193, 255]
     }
 }
 
@@ -759,6 +759,152 @@ pub(crate) fn runs(points: &[Option<Pos2>]) -> Vec<Vec<Pos2>> {
     runs
 }
 
+/// M4 physical-pixel-column polyline decimation: leaves sparse runs untouched (`<= 3` points per
+/// pixel column), and reduces dense sub-pixel runs to `[first, earlier_extreme, later_extreme,
+/// last]` per physical pixel column so acute zig-zags neither explode vertex counts nor overdraw.
+pub(in crate::ui::chart) fn decimate_run(run: &[Pos2], pixels_per_point: f32) -> Vec<Pos2> {
+    if run.len() <= 4 {
+        return run.to_vec();
+    }
+    let ppp = sane_pixels_per_point(pixels_per_point);
+    let col_of = |point: Pos2| (point.x * ppp).round() as i32;
+    let mut out = Vec::with_capacity(run.len());
+    let mut start = 0;
+    while start < run.len() {
+        let col = col_of(run[start]);
+        let mut end = start + 1;
+        while end < run.len() && col_of(run[end]) == col {
+            end += 1;
+        }
+        let slice = &run[start..end];
+        if slice.len() <= 3 {
+            out.extend_from_slice(slice);
+        } else {
+            let (mut min_i, mut max_i) = (0, 0);
+            for (index, point) in slice.iter().enumerate().skip(1) {
+                if point.y < slice[min_i].y {
+                    min_i = index;
+                }
+                if point.y > slice[max_i].y {
+                    max_i = index;
+                }
+            }
+            let (first_ext, second_ext) = if min_i <= max_i {
+                (min_i, max_i)
+            } else {
+                (max_i, min_i)
+            };
+            let mut last_pushed = None;
+            for idx in [0, first_ext, second_ext, slice.len() - 1] {
+                if last_pushed != Some(idx) {
+                    out.push(slice[idx]);
+                    last_pushed = Some(idx);
+                }
+            }
+        }
+        start = end;
+    }
+    out
+}
+
+/// Synchronized physical-pixel-column envelope decimation for paired upper/lower band polylines
+/// (screen `y` grows downward, so `upper` keeps minimum `y` and `lower` keeps maximum `y`).
+pub(in crate::ui::chart) fn decimate_band(
+    upper: &[Pos2],
+    lower: &[Pos2],
+    pixels_per_point: f32,
+) -> (Vec<Pos2>, Vec<Pos2>) {
+    let len = upper.len().min(lower.len());
+    if len <= 4 {
+        return (upper[..len].to_vec(), lower[..len].to_vec());
+    }
+    let ppp = sane_pixels_per_point(pixels_per_point);
+    let col_of = |point: Pos2| (point.x * ppp).round() as i32;
+    let mut out_upper = Vec::with_capacity(len);
+    let mut out_lower = Vec::with_capacity(len);
+    let mut start = 0;
+    while start < len {
+        let col = col_of(upper[start]);
+        let mut end = start + 1;
+        while end < len && col_of(upper[end]) == col {
+            end += 1;
+        }
+        if end - start == 1 {
+            out_upper.push(upper[start]);
+            out_lower.push(lower[start]);
+        } else {
+            let mut min_top = upper[start].y;
+            let mut max_bot = lower[start].y;
+            for i in (start + 1)..end {
+                min_top = min_top.min(upper[i].y);
+                max_bot = max_bot.max(lower[i].y);
+            }
+            let x = upper[start].x;
+            out_upper.push(Pos2::new(x, min_top));
+            out_lower.push(Pos2::new(x, max_bot));
+            if end == len && end - 1 > start {
+                out_upper.push(upper[end - 1]);
+                out_lower.push(lower[end - 1]);
+            }
+        }
+        start = end;
+    }
+    (out_upper, out_lower)
+}
+
+fn decimate_hlc(
+    high: &[Pos2],
+    low: &[Pos2],
+    close: &[Pos2],
+    pixels_per_point: f32,
+) -> (Vec<Pos2>, Vec<Pos2>, Vec<Pos2>) {
+    let len = high.len().min(low.len()).min(close.len());
+    if len <= 4 {
+        return (
+            high[..len].to_vec(),
+            low[..len].to_vec(),
+            close[..len].to_vec(),
+        );
+    }
+    let ppp = sane_pixels_per_point(pixels_per_point);
+    let col_of = |point: Pos2| (point.x * ppp).round() as i32;
+    let mut out_h = Vec::with_capacity(len);
+    let mut out_l = Vec::with_capacity(len);
+    let mut out_c = Vec::with_capacity(len);
+    let mut start = 0;
+    while start < len {
+        let col = col_of(high[start]);
+        let mut end = start + 1;
+        while end < len && col_of(high[end]) == col {
+            end += 1;
+        }
+        if end - start == 1 {
+            out_h.push(high[start]);
+            out_l.push(low[start]);
+            out_c.push(close[start]);
+        } else {
+            let mut min_h = high[start].y;
+            let mut max_l = low[start].y;
+            for i in (start + 1)..end {
+                min_h = min_h.min(high[i].y);
+                max_l = max_l.max(low[i].y);
+            }
+            let x = high[start].x;
+            let last_c = close[end - 1].y.clamp(min_h, max_l);
+            out_h.push(Pos2::new(x, min_h));
+            out_l.push(Pos2::new(x, max_l));
+            out_c.push(Pos2::new(x, last_c));
+            if end == len && end - 1 > start {
+                out_h.push(high[end - 1]);
+                out_l.push(low[end - 1]);
+                out_c.push(close[end - 1]);
+            }
+        }
+        start = end;
+    }
+    (out_h, out_l, out_c)
+}
+
 pub(crate) fn stroke_line(painter: &Painter, points: &[Pos2], stroke: Stroke, dash: LineDash) {
     if points.len() < 2 {
         return;
@@ -780,16 +926,18 @@ fn line_family(frame: &SeriesFrame) {
     let settings: LineSettings = frame.style.line_settings().copied().unwrap_or_default();
     let tint = color(settings.color.unwrap_or_else(line_default));
     let stroke = Stroke::new(f32::from(settings.width), tint);
+    let ppp = frame.painter.ctx().pixels_per_point();
     let points = value_points(frame, settings.source);
     for run in runs(&points) {
+        let compact = decimate_run(&run, ppp);
         let path: Vec<Pos2> = if frame.chart_type == ChartType::StepLine {
-            let raw: Vec<(f32, f32)> = run.iter().map(|point| (point.x, point.y)).collect();
+            let raw: Vec<(f32, f32)> = compact.iter().map(|point| (point.x, point.y)).collect();
             step_points(&raw)
                 .into_iter()
                 .map(|(x, y)| Pos2::new(x, y))
                 .collect()
         } else {
-            run.clone()
+            compact
         };
         if path.len() == 1 {
             frame.painter.circle_filled(path[0], stroke.width, tint);
@@ -850,16 +998,21 @@ fn area(frame: &SeriesFrame) {
     let top = color(settings.top.unwrap_or_else(|| with_alpha(line, 0.38)));
     let bottom = color(settings.bottom.unwrap_or_else(|| with_alpha(line, 0.0)));
     let foot = frame.plot.bottom();
+    let ppp = frame.painter.ctx().pixels_per_point();
     let points = value_points(frame, settings.source);
+    let compact_runs: Vec<Vec<Pos2>> = runs(&points)
+        .into_iter()
+        .map(|run| decimate_run(&run, ppp))
+        .collect();
     let mut mesh = Mesh::default();
-    for run in runs(&points) {
+    for run in &compact_runs {
         let floor: Vec<Pos2> = run.iter().map(|point| Pos2::new(point.x, foot)).collect();
-        strip(&mut mesh, &run, &floor, top, bottom);
+        strip(&mut mesh, run, &floor, top, bottom);
     }
     frame.painter.add(Shape::mesh(mesh));
     let stroke = Stroke::new(f32::from(settings.width), color(line));
-    for run in runs(&points) {
-        stroke_line(frame.painter, &run, stroke, LineDash::Solid);
+    for run in &compact_runs {
+        stroke_line(frame.painter, run, stroke, LineDash::Solid);
     }
 }
 
@@ -878,10 +1031,19 @@ fn hlc_area(frame: &SeriesFrame) {
             .low_fill
             .unwrap_or_else(|| with_alpha(low_line, HLC_FILL_ALPHA)),
     );
+    let ppp = frame.painter.ctx().pixels_per_point();
     let highs = value_points(frame, PriceSource::High);
     let lows = value_points(frame, PriceSource::Low);
     let closes = value_points(frame, PriceSource::Close);
-    let (high_runs, low_runs, close_runs) = (runs(&highs), runs(&lows), runs(&closes));
+    let mut high_runs = Vec::new();
+    let mut low_runs = Vec::new();
+    let mut close_runs = Vec::new();
+    for ((h, l), c) in runs(&highs).into_iter().zip(runs(&lows)).zip(runs(&closes)) {
+        let (dh, dl, dc) = decimate_hlc(&h, &l, &c, ppp);
+        high_runs.push(dh);
+        low_runs.push(dl);
+        close_runs.push(dc);
+    }
     let mut mesh = Mesh::default();
     for ((high_run, low_run), close_run) in high_runs.iter().zip(&low_runs).zip(&close_runs) {
         strip(&mut mesh, high_run, close_run, high_fill, high_fill);
@@ -912,12 +1074,14 @@ fn baseline(frame: &SeriesFrame) {
     let bottom_fill = settings
         .bottom_fill
         .unwrap_or_else(|| with_alpha(down, 0.3));
+    let ppp = frame.painter.ctx().pixels_per_point();
     let points = value_points(frame, settings.source);
     let width = f32::from(settings.width);
     let mut mesh = Mesh::default();
     let mut strokes: Vec<(Vec<Pos2>, Stroke)> = Vec::new();
     for run in runs(&points) {
-        let raw: Vec<(f32, f32)> = run.iter().map(|point| (point.x, point.y)).collect();
+        let compact = decimate_run(&run, ppp);
+        let raw: Vec<(f32, f32)> = compact.iter().map(|point| (point.x, point.y)).collect();
         for side in split_at_level(&raw, level_y) {
             let path: Vec<Pos2> = side.points.iter().map(|(x, y)| Pos2::new(*x, *y)).collect();
             let (line, fill) = if side.above {
@@ -1812,5 +1976,34 @@ mod tests {
         // Columns this tall in boxes this small draw one stroke each, not thousands of Xs.
         let count = shapes(ChartType::PointAndFigure, &style, &candles, &bars);
         assert!(count <= constructed.bars.len() * 2, "{count} shapes");
+    }
+
+    #[test]
+    fn dense_polylines_decimate_per_pixel_column_while_preserving_extremes() {
+        let dense: Vec<Pos2> = (0..1000)
+            .map(|i| {
+                let x = i as f32 * 0.05;
+                let y = if i == 317 {
+                    12.0
+                } else if i == 642 {
+                    188.0
+                } else {
+                    100.0 + ((i % 7) as f32 - 3.0)
+                };
+                pos2(x, y)
+            })
+            .collect();
+        let compact = decimate_run(&dense, 2.0);
+        // 1000 points across 50 pt (100 physical px at 2x) shrink to at most 4 points/column.
+        assert!(compact.len() <= 404, "got {} points", compact.len());
+        assert_eq!(compact.first(), dense.first());
+        assert_eq!(compact.last(), dense.last());
+        let min_y = compact.iter().map(|p| p.y).fold(f32::INFINITY, f32::min);
+        let max_y = compact
+            .iter()
+            .map(|p| p.y)
+            .fold(f32::NEG_INFINITY, f32::max);
+        assert_eq!(min_y, 12.0);
+        assert_eq!(max_y, 188.0);
     }
 }
