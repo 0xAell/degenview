@@ -33,7 +33,6 @@ Not stated by TradingView's documentation, so **inferred**, not claimed as Tradi
 - The defaults: top margin 10 %, bottom 8 %, right margin 10 bars, crosshair dashed, buttons
   "visible on mouse over". They match what the TradingView UI ships with as far as is known;
   there is no authoritative source.
-- The default background is `#1A1A1A` on dark and white on light (`theme::chart_surface`).
 
 - The option names "Always visible / Visible on mouse over / Never visible" and their meaning.
 - The scale text sizes (10, 11, 12, 13, 14, 16, 18 pt) and the margin limits (a margin is at most
@@ -42,8 +41,10 @@ Not stated by TradingView's documentation, so **inferred**, not claimed as Tradi
   visibility; DegenView adds "Replay mode" (shown only while a replay runs, hidden otherwise).
 - Which of the three line styles each setting offers.
 
-New charts in this fork use `#26A69A` for rising candles and `#EF5350` for falling candles.
-A saved chart or template keeps the colours it stored.
+The fork uses a slate chart background (`#101A20`) in dark mode and cool paper (`#FBFDFD`)
+in light mode. The default candles are teal (`#26A69A`) and coral (`#EF5350`).
+Charts and templates saved with the original built-in candle pair adopt the new colors
+when loaded. Custom colors and per-series overrides are preserved.
 
 ## Settings
 

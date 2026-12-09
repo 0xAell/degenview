@@ -17,6 +17,10 @@ use serde::{Deserialize, Serialize};
 /// A straight (unpremultiplied) RGBA colour.
 pub type Rgba = [u8; 4];
 
+pub const fn rgba([red, green, blue]: [u8; 3], alpha: u8) -> Rgba {
+    [red, green, blue, alpha]
+}
+
 /// What a chart draws its bars as.
 #[derive(Clone, Copy, Debug, Default, Deserialize, Eq, Hash, PartialEq, Serialize)]
 #[serde(rename_all = "snake_case")]

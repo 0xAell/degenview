@@ -133,8 +133,8 @@ pub fn subtitle(item: &WatchlistInstrument) -> String {
 
 fn direction_color(direction: Direction, flat: Color32) -> Color32 {
     match direction {
-        Direction::Up => theme::UP,
-        Direction::Down => theme::DOWN,
+        Direction::Up => theme::gain_text(),
+        Direction::Down => theme::loss_text(),
         Direction::Flat => flat,
     }
 }

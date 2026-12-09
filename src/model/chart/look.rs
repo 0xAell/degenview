@@ -4,7 +4,7 @@
 //! (hollow candles' four states, colouring by the previous close, the width a volume candle gets,
 //! where a step turns, where a baseline line crosses) are testable without a window.
 
-use crate::model::chart::kind::{BarSettings, CandleSettings, Rgba};
+use crate::model::chart::kind::{BarSettings, CandleSettings, Rgba, rgba};
 use degenview_market_core::Kline;
 
 /// The chart's up and down colours (`ChartAppearance::bullish`/`bearish`, opaque).
@@ -17,8 +17,8 @@ pub struct Palette {
 impl Palette {
     pub fn new(bullish: [u8; 3], bearish: [u8; 3]) -> Self {
         Self {
-            up: [bullish[0], bullish[1], bullish[2], 255],
-            down: [bearish[0], bearish[1], bearish[2], 255],
+            up: rgba(bullish, 255),
+            down: rgba(bearish, 255),
         }
     }
 

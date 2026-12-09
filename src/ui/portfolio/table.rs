@@ -11,8 +11,8 @@ use eframe::egui::{self, Color32, RichText, Sense, Vec2};
 
 pub fn tone_color(tone: Tone) -> Color32 {
     match tone {
-        Tone::Gain => theme::UP,
-        Tone::Loss => theme::DOWN,
+        Tone::Gain => theme::gain_text(),
+        Tone::Loss => theme::loss_text(),
     }
 }
 
@@ -75,8 +75,8 @@ mod tests {
 
     #[test]
     fn tones_map_to_the_gain_and_loss_colours() {
-        assert_eq!(tone_option(Some(Tone::Gain)), Some(theme::UP));
-        assert_eq!(tone_option(Some(Tone::Loss)), Some(theme::DOWN));
+        assert_eq!(tone_option(Some(Tone::Gain)), Some(theme::gain_text()));
+        assert_eq!(tone_option(Some(Tone::Loss)), Some(theme::loss_text()));
         assert_eq!(tone_option(None), None);
     }
 }

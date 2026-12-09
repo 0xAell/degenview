@@ -5,11 +5,12 @@
 //! Each is a small `Copy` struct inside [`DrawingStyle`](crate::model::drawings::style::DrawingStyle), left
 //! out of a stored drawing while it holds its default (so a rectangle carries none of them), brought
 //! into range by `sanitized()` on every write, and saved by a template with the rest of the style.
-//! Colours are the Charting Library's defaults where it states them (**lib**) and chosen here
-//! otherwise (**inferred**). Pure: no egui types.
+//! Market colors use the candle palette. Geometry and numerical defaults follow the Charting
+//! Library where documented. Pure: no egui types.
 
 use crate::i18n::tr;
-use crate::model::chart::kind::{LineDash, PriceSource, Rgba};
+use crate::model::ChartAppearance;
+use crate::model::chart::kind::{LineDash, PriceSource, Rgba, rgba};
 use serde::{Deserialize, Serialize};
 
 /// `value` when finite and within `range`, clamped into it; `fallback` when it is not a number.
@@ -77,10 +78,10 @@ impl Default for PositionOptions {
             qty_precision: 2,
             compact: false,
             always_stats: false,
-            profit: [8, 153, 129, 51],
-            stop: [242, 54, 69, 51],
-            success: [76, 175, 80, 255],
-            failure: [242, 54, 69, 255],
+            profit: rgba(ChartAppearance::DEFAULT_BULLISH, 51),
+            stop: rgba(ChartAppearance::DEFAULT_BEARISH, 51),
+            success: rgba(ChartAppearance::DEFAULT_BULLISH, 255),
+            failure: rgba(ChartAppearance::DEFAULT_BEARISH, 255),
             label: [88, 88, 88, 255],
         }
     }
@@ -133,8 +134,8 @@ impl Default for GhostOptions {
             variance: 50.0,
             up: [172, 229, 220, 128],
             down: [250, 161, 164, 128],
-            up_border: [8, 153, 129, 255],
-            down_border: [242, 54, 69, 255],
+            up_border: rgba(ChartAppearance::DEFAULT_BULLISH, 255),
+            down_border: rgba(ChartAppearance::DEFAULT_BEARISH, 255),
             wick: [128, 128, 128, 255],
             draw_border: true,
             draw_wick: true,
@@ -319,9 +320,9 @@ impl Default for ProfileOptions {
             poc: true,
             value_area_lines: true,
             extend_poc: false,
-            up: [41, 98, 255, 153],
-            down: [251, 192, 45, 153],
-            poc_color: [242, 54, 69, 255],
+            up: rgba(ChartAppearance::DEFAULT_BULLISH, 153),
+            down: rgba(ChartAppearance::DEFAULT_BEARISH, 153),
+            poc_color: rgba(ChartAppearance::DEFAULT_BEARISH, 255),
             poc_dash: LineDash::Solid,
             value_area_color: [41, 98, 255, 255],
             value_area_dash: LineDash::Dashed,
@@ -380,18 +381,21 @@ mod tests {
     use super::*;
 
     #[test]
-    fn the_defaults_are_the_charting_librarys() {
+    fn forecasts_default_to_the_charting_library_sizing_and_the_market_palette() {
         let position = PositionOptions::default();
         assert_eq!(
             (position.account, position.lot, position.risk),
             (1_000.0, 1.0, 25.0)
         );
         assert!(position.risk_percent && !position.compact && !position.always_stats);
-        assert_eq!(position.profit, [8, 153, 129, 51]);
-        assert_eq!(position.success, [76, 175, 80, 255]);
+        assert_eq!(position.profit, rgba(ChartAppearance::DEFAULT_BULLISH, 51));
+        assert_eq!(
+            position.success,
+            rgba(ChartAppearance::DEFAULT_BULLISH, 255)
+        );
         let ghost = GhostOptions::default();
         assert_eq!(ghost.up, [172, 229, 220, 128]);
-        assert_eq!(ghost.up_border, [8, 153, 129, 255]);
+        assert_eq!(ghost.up_border, rgba(ChartAppearance::DEFAULT_BULLISH, 255));
         let vwap = VwapOptions::default();
         assert_eq!(vwap.source, PriceSource::Hlc3);
         let multipliers: Vec<f32> = vwap.bands.iter().map(|band| band.multiplier).collect();

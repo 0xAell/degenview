@@ -21,9 +21,10 @@ No account. No subscription.
 
 ## Chart polish fork
 
-This fork of [DegenView](https://github.com/degenview/degenview) gives new charts a softer candle
-palette, with rising candles in `#26A69A` and falling candles in `#EF5350`. Saved chart and
-template colors are preserved.
+This fork of [DegenView](https://github.com/degenview/degenview) uses slate surfaces, subdued
+grids, and a teal and coral palette across charts and market views. Rising candles use
+`#26A69A` and falling candles use `#EF5350`. Saved charts with the original default candle
+pair adopt the new colors. Custom chart and template colors are preserved.
 
 - Zoom moves continuously between whole-bar positions, and two-finger swipes keep their direction.
 - Zoomed-out candles and OHLC bars are grouped by screen column while preserving their price range.

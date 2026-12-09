@@ -44,8 +44,8 @@ time, 43000518159 circles, 43000791611 spiral, 43000518157 speed arcs, 430005181
 
 Levels are 2 px, background fill 20 % (transparency 80), labels 12 pt.
 
-- **Retracement, extension and channel**, 24 slots: 0 `#787B86`, 0.236 `#F23645`, 0.382 `#FF9800`,
-  0.5 `#4CAF50`, 0.618 `#089981`, 0.786 `#00BCD4`, 1 `#787B86`, 1.618 `#2962FF`, 2.618 `#F23645`,
+- **Retracement, extension and channel**, 24 slots: 0 `#787B86`, 0.236 `#EF5350`, 0.382 `#FF9800`,
+  0.5 `#4CAF50`, 0.618 `#26A69A`, 0.786 `#00BCD4`, 1 `#787B86`, 1.618 `#2962FF`, 2.618 `#EF5350`,
   3.618 `#9C27B0`, 4.236 `#E91E63` (all on), then off: 1.272, 1.414, 2.272, 2.414, 2, 3, 3.272,
   3.414, 4, 4.272, 4.414, 4.618, 4.764. Trend line `#787B86` dashed. Labels left, bottom (channel:
   left, middle).
@@ -56,7 +56,7 @@ Levels are 2 px, background fill 20 % (transparency 80), labels 12 pt.
 - **Trend-based time**, 11: 0, 0.382, 0.5 (off), 0.618, 1, 1.382, 1.618, 2, 2.382, 2.618, 3.
 - **Circles and speed arcs**, 11: 0.236, 0.382, 0.5, 0.618, 0.786, 1, 1.618, 2.618, 3.618, 4.236,
   4.618. **Wedge**: the same with 1.618 and above off, trend line solid `#808080`.
-- **Spiral**: `#00BCD4`, 1 px. **Pitchfan**: median `#F23645`; 0.25, 0.382, 0.5, 0.618, 0.75, 1,
+- **Spiral**: `#00BCD4`, 1 px. **Pitchfan**: median `#EF5350`; 0.25, 0.382, 0.5, 0.618, 0.75, 1,
   1.5, 1.75, 2 with 0.5 and 1 on.
 - **Gann fan**, 9: 1×8, 1×4, 1×3, 1×2, 1×1, 2×1, 3×1, 4×1, 8×1, all on.
 - **Gann box**: price and time levels as the speed fan; angles off.

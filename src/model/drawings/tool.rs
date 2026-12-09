@@ -5,7 +5,8 @@
 //! Pure: no egui types.
 
 use crate::i18n::tr;
-use crate::model::chart::kind::{LineDash, Rgba};
+use crate::model::ChartAppearance;
+use crate::model::chart::kind::{LineDash, Rgba, rgba};
 use crate::model::drawings::style::{
     ArrowStats, DrawingStyle, HorizontalAlign, LineEnd, StatsPosition, TextOrientation,
     VerticalAlign,
@@ -770,8 +771,7 @@ impl Tool {
             .filter(move |tool| tool.spec().group == group)
     }
 
-    /// The tool's own look, before the user changes it (TradingView's defaults, except the
-    /// Brush, which keeps the orange it has always had).
+    /// The tool's own look before the user changes it. Teal and red follow the candle palette.
     pub fn default_style(self) -> DrawingStyle {
         let tinted = |color: Rgba, fill: bool| DrawingStyle::colored(color, FILL_ALPHA, fill);
         // A filled box with white text and a border, as the Charting Library's bubbles.
@@ -821,7 +821,7 @@ impl Tool {
         let mut style = match self {
             Self::Brush => tinted(BRUSH_ORANGE, false),
             Self::Highlighter => {
-                let mut style = tinted([242, 54, 69, FILL_ALPHA], false);
+                let mut style = tinted(rgba(ChartAppearance::DEFAULT_BEARISH, FILL_ALPHA), false);
                 style.stroke.width = 20.0;
                 style
             }
@@ -836,8 +836,8 @@ impl Tool {
                 style.head_end = LineEnd::Arrow;
                 style
             }
-            Self::ArrowMarkUp => tinted([8, 153, 129, 255], false),
-            Self::ArrowMarkDown => tinted([204, 47, 60, 255], false),
+            Self::ArrowMarkUp => tinted(rgba(ChartAppearance::DEFAULT_BULLISH, 255), false),
+            Self::ArrowMarkDown => tinted(rgba(ChartAppearance::DEFAULT_BEARISH, 255), false),
             Self::Rectangle => tinted([156, 39, 176, 255], true),
             Self::RotatedRectangle => tinted([76, 175, 80, 255], true),
             Self::Path => {
@@ -846,9 +846,9 @@ impl Tool {
                 style
             }
             Self::Circle => tinted([255, 152, 0, 255], true),
-            Self::Ellipse => tinted([242, 54, 69, 255], true),
+            Self::Ellipse => tinted(rgba(ChartAppearance::DEFAULT_BEARISH, 255), true),
             Self::Polyline => tinted([0, 188, 212, 255], true),
-            Self::Triangle => tinted([8, 153, 129, 255], true),
+            Self::Triangle => tinted(rgba(ChartAppearance::DEFAULT_BULLISH, 255), true),
             Self::Arc => tinted([233, 30, 99, 255], true),
             Self::Curve => tinted([41, 98, 255, 255], false),
             Self::DoubleCurve => tinted([103, 58, 183, 255], false),
@@ -906,7 +906,7 @@ impl Tool {
                 let color = if self == Self::FlatChannel {
                     [255, 152, 0, 255]
                 } else {
-                    [8, 153, 129, 255]
+                    rgba(ChartAppearance::DEFAULT_BULLISH, 255)
                 };
                 let mut style = tinted(color, true);
                 style.text.align = HorizontalAlign::Left;
@@ -924,8 +924,8 @@ impl Tool {
             | Self::ModifiedSchiffPitchfork
             | Self::InsidePitchfork => {
                 // The median is the stroke; the bands take their colours from the levels.
-                let mut style = tinted([242, 54, 69, 255], true);
-                style.fill.color = [242, 54, 69, FILL_ALPHA];
+                let mut style = tinted(rgba(ChartAppearance::DEFAULT_BEARISH, 255), true);
+                style.fill.color = rgba(ChartAppearance::DEFAULT_BEARISH, FILL_ALPHA);
                 style
             }
             Self::Text => {
@@ -999,10 +999,12 @@ impl Tool {
                 style.text.valign = VerticalAlign::Top;
                 style
             }
-            Self::XabcdPattern => pattern_style([8, 153, 129, 255], 38),
+            Self::XabcdPattern => pattern_style(rgba(ChartAppearance::DEFAULT_BULLISH, 255), 38),
             Self::CypherPattern => pattern_style([41, 98, 255, 255], 38),
-            Self::HeadAndShoulders => pattern_style([8, 153, 129, 255], 38),
-            Self::AbcdPattern => pattern_style([8, 153, 129, 255], 0),
+            Self::HeadAndShoulders => {
+                pattern_style(rgba(ChartAppearance::DEFAULT_BULLISH, 255), 38)
+            }
+            Self::AbcdPattern => pattern_style(rgba(ChartAppearance::DEFAULT_BULLISH, 255), 0),
             Self::TrianglePattern => pattern_style([103, 58, 183, 255], 38),
             Self::ThreeDrivesPattern => {
                 let mut style = pattern_style([103, 58, 183, 255], 128);
@@ -1082,7 +1084,11 @@ impl Tool {
                 style
             }
             // The median of a pitchfan is the line itself.
-            Self::Pitchfan => fib_style(self, [242, 54, 69, 255], LineDash::Solid),
+            Self::Pitchfan => fib_style(
+                self,
+                rgba(ChartAppearance::DEFAULT_BEARISH, 255),
+                LineDash::Solid,
+            ),
             // A channel has no line of its own: its base line is its first level.
             Self::FibChannel => fib_style(self, [120, 123, 134, 255], LineDash::Solid),
             Self::FibTimeZone => {
@@ -1275,10 +1281,13 @@ mod tests {
         );
         assert_eq!(
             Tool::DisjointChannel.default_style().stroke.color,
-            [8, 153, 129, 255]
+            rgba(ChartAppearance::DEFAULT_BULLISH, 255)
         );
         let fork = Tool::Pitchfork.default_style();
-        assert_eq!(fork.stroke.color, [242, 54, 69, 255]);
+        assert_eq!(
+            fork.stroke.color,
+            rgba(ChartAppearance::DEFAULT_BEARISH, 255)
+        );
         let on: Vec<f32> = fork
             .pitchfork_levels
             .iter()
@@ -1376,11 +1385,11 @@ mod tests {
         );
         assert_eq!(
             Tool::ArrowMarkUp.default_style().stroke.color,
-            [8, 153, 129, 255]
+            rgba(ChartAppearance::DEFAULT_BULLISH, 255)
         );
         assert_eq!(
             Tool::ArrowMarkDown.default_style().stroke.color,
-            [204, 47, 60, 255]
+            rgba(ChartAppearance::DEFAULT_BEARISH, 255)
         );
         assert_eq!(Tool::Highlighter.default_style().stroke.width, 20.0);
         assert!(Tool::Rectangle.default_style().fill.enabled);

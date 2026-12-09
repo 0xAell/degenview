@@ -24,16 +24,6 @@ use std::f32::consts::{PI, TAU};
 
 // MARK: Allocation
 
-const PALETTE: [Color32; 8] = [
-    Color32::from_rgb(10, 132, 255),
-    Color32::from_rgb(255, 159, 10),
-    Color32::from_rgb(48, 209, 88),
-    Color32::from_rgb(191, 90, 242),
-    Color32::from_rgb(255, 55, 95),
-    Color32::from_rgb(100, 210, 255),
-    Color32::from_rgb(255, 214, 10),
-    Color32::from_rgb(94, 92, 230),
-];
 const OTHER_COLOR: Color32 = Color32::from_gray(130);
 
 #[derive(Clone, Debug, PartialEq)]
@@ -49,6 +39,7 @@ pub struct Slice {
 /// The biggest positions get their own slice; the long tail is folded into "Other" so a
 /// hundred-asset portfolio still reads, and colours never repeat.
 pub fn slices(holdings: &[PortfolioHolding]) -> Vec<Slice> {
+    let palette = kit::chart_series_palette();
     let mut sorted: Vec<&PortfolioHolding> =
         holdings.iter().filter(|h| h.allocation > 0.0).collect();
     sorted.sort_by(|a, b| {
@@ -58,17 +49,17 @@ pub fn slices(holdings: &[PortfolioHolding]) -> Vec<Slice> {
     });
     let mut result: Vec<Slice> = sorted
         .iter()
-        .take(PALETTE.len())
+        .take(palette.len())
         .enumerate()
         .map(|(index, holding)| Slice {
             id: holding.asset.key.clone(),
             label: holding.asset.display_ticker(),
             share: holding.allocation,
             value: holding.current_value,
-            color: PALETTE[index],
+            color: palette[index],
         })
         .collect();
-    let rest = &sorted[sorted.len().min(PALETTE.len())..];
+    let rest = &sorted[sorted.len().min(palette.len())..];
     if !rest.is_empty() {
         result.push(Slice {
             id: "other".to_owned(),
@@ -829,27 +820,28 @@ mod tests {
 
     #[test]
     fn a_pointer_on_the_ring_finds_its_slice_clockwise_from_twelve() {
+        let palette = kit::chart_series_palette();
         let made = vec![
             Slice {
                 id: "a".into(),
                 label: "A".into(),
                 share: 0.5,
                 value: None,
-                color: PALETTE[0],
+                color: palette[0],
             },
             Slice {
                 id: "b".into(),
                 label: "B".into(),
                 share: 0.25,
                 value: None,
-                color: PALETTE[1],
+                color: palette[1],
             },
             Slice {
                 id: "c".into(),
                 label: "C".into(),
                 share: 0.25,
                 value: None,
-                color: PALETTE[2],
+                color: palette[2],
             },
         ];
         let at = |x: f32, y: f32| slice_at(&made, Vec2::new(x, y), 77.0, 18.0);

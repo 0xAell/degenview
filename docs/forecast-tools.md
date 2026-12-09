@@ -38,14 +38,14 @@ first two, a click for each more; Backspace takes the last back, Esc or a right-
 
 | Tool | Placement | What is drawn | Default (lib unless noted) |
 |---|---|---|---|
-| Long position | one click (**doc**: "a click at the entry point") | a green zone above the entry and a red one below, the entry, target and stop levels across them, stats tags, the three prices on the axis | 1 px `#808080` lines; zones `rgba(8,153,129,.2)` and `rgba(242,54,69,.2)`; white 12 px stats |
+| Long position | one click (**doc**: "a click at the entry point") | a green zone above the entry and a red one below, the entry, target and stop levels across them, stats tags, the three prices on the axis | 1 px `#808080` lines; zones `rgba(38,166,154,.2)` and `rgba(239,83,80,.2)`; white 12 px stats |
 | Short position | one click | the same turned over: profit below, stop above | as Long |
-| Position forecast | 2: source, target (**doc**: Price 1 the source, Price 2 the target) | an arrow from source to target, the source's price, the target's move and time, and Success or Failure once the bars say | `#2962FF` 2 px; success `#4CAF50`, failure `#F23645` |
+| Position forecast | 2: source, target (**doc**: Price 1 the source, Price 2 the target) | an arrow from source to target, the source's price, the target's move and time, and Success or Failure once the bars say | `#2962FF` 2 px; success `#26A69A`, failure `#EF5350` |
 | Bars pattern | 3 (**inferred**): the first and last bar to copy, then where to set it down | the copied bars as bars, candles or a line, from the anchor | `#2962FF`, mode Bars, not mirrored or flipped |
-| Ghost feed | 2: start, end (**doc**: "click anywhere ... set the starting point") | hypothetical candles on the bars between them | up `#ACE5DC`, down `#FAA1A4` at 50 %, borders `#089981` / `#F23645`, wick `#808080` |
+| Ghost feed | 2: start, end (**doc**: "click anywhere ... set the starting point") | hypothetical candles on the bars between them | up `#ACE5DC`, down `#FAA1A4` at 50 %, borders `#26A69A` / `#EF5350`, wick `#808080` |
 | Sector | 3 (**doc**: an origin, a point "to the right in the future", a point "at an estimated price") | a wedge of a circle: border and background | not in the library: `#2962FF`, background 20 % (**inferred**) |
 | Anchored VWAP | one click (**doc**) | the VWAP from that bar to the latest, with bands | `#1E88E5` 1 px, source HLC3, bands at 1, 2 and 3 deviations (only the first on, **inferred**) |
-| Fixed range volume profile | 2 (**doc**) | a histogram of volume by price over the bars between them | 24 rows, Up/Down, value area 70 %, 70 % wide from the left edge |
+| Fixed range volume profile | 2 (**doc**) | a histogram of volume by price over the bars between them | 24 rows, teal/red Up/Down, value area 70 %, 70 % wide from the left edge |
 | Anchored volume profile | one click (**doc**) | the same from that bar to the latest | as above |
 | Price range | 2 (**doc**) | a box between two prices with an arrow and a label | `#2962FF` 2 px, background 60 % transparent |
 | Date range | 2 | a box between two times over the plot's height | as above |

@@ -184,7 +184,7 @@ fn each_level_is_labelled_with_its_ratio_and_price_in_its_own_colour() {
     // 110 − 0.618 × 10 = 103.82, written as the chart writes prices.
     assert_eq!(label.text, "0.618 (103.82)");
     // The teal of the 0.618 level, hung off the line's left end, above the line.
-    assert_eq!(label.look, LabelLook::Ink([8, 153, 129, 255]));
+    assert_eq!(label.look, LabelLook::Ink([38, 166, 154, 255]));
     assert!(
         close(label.at.x, 153.0) && close(label.at.y, 161.8 - 3.0),
         "{label:?}"
@@ -242,7 +242,7 @@ fn the_background_is_the_farther_levels_colour_at_the_fills_opacity() {
     let screen = built(Tool::FibRetracement, &[at(1, 100.0), at(5, 110.0)]);
     // Between 0 (y 100) and 0.236 (y 123.6): the red of 0.236, at the 20 % the library draws.
     let first = &screen.bands[0];
-    assert_eq!(first.color, [242, 54, 69, 51]);
+    assert_eq!(first.color, [239, 83, 80, 51]);
     assert!(
         first
             .polygon

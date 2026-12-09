@@ -72,10 +72,10 @@ a focused text field alone.
 | Vertical line | 1 | across the plot at a time; time tag on the axis | time tag on, text vertical |
 | Crossline | 1 | both of the above through one point | both tags on |
 | Parallel channel | 3: first edge (2), then a point on the second | second edge parallel at a price offset, middle line, 4 optional levels, fill | `#2962FF`, middle line dashed, fill 20 % |
-| Regression trend | 2 (the bar range) | least squares of a price over the bars, bands at deviations, Pearson's R | source close, +2 / -2, base `rgba(242,54,69,.3)` dashed |
+| Regression trend | 2 (the bar range) | least squares of a price over the bars, bands at deviations, Pearson's R | source close, +2 / -2, base `rgba(239,83,80,.3)` dashed |
 | Flat top/bottom | 3: sloped edge (2), then the level | sloped edge and a level one at the third click's price over the same times, fill | `#FF9800`, fill 20 % |
-| Disjoint channel | 3: first edge (2), then the start of the second | two parallel edges with their own start and end times, fill | `#089981`, fill 20 % |
-| Pitchfork | 3 | median from P1 through the middle of P2-P3; levels parallel to it | median `#F23645`; levels 0.5 and 1 on of nine, fill 20 % |
+| Disjoint channel | 3: first edge (2), then the start of the second | two parallel edges with their own start and end times, fill | `#26A69A`, fill 20 % |
+| Pitchfork | 3 | median from P1 through the middle of P2-P3; levels parallel to it | median `#EF5350`; levels 0.5 and 1 on of nine, fill 20 % |
 | Schiff | 3 | as above, from P1's time at the price halfway to P2 | (as Pitchfork) |
 | Modified Schiff | 3 | as above, from the middle of P1-P2 in time and price | (as Pitchfork) |
 | Inside | 3 | median from the middle of P1-P2 to P3; levels measured across P1-P2 | (as Pitchfork) |
@@ -172,18 +172,18 @@ dialog edits it through the tool's capabilities. Drawings an MCP client makes us
 | Tool | Anchors | Placement | Finish | Style offered | Doc / default |
 |---|---|---|---|---|---|
 | Brush | many | press, drag, release | release | colour, thickness | gesture inferred; orange kept (the app's own default) |
-| Highlighter | many | press, drag, release | release | colour+opacity, thickness | doc gesture; lib `rgba(242,54,69,0.2)`, width 20 |
+| Highlighter | many | press, drag, release | release | colour+opacity, thickness | doc gesture; lib `rgba(239,83,80,0.2)`, width 20 |
 | Arrow marker | 2 | click, move, click (or drag) | 2nd anchor | colour, thickness, text | doc; lib `#1E53E5`, text 16 bold |
 | Arrow | 2 | click-click or drag | 2nd anchor | colour, thickness, pattern, start and end heads, middle point, price labels, statistics, text | lib `#2962FF`, end head |
-| Arrow mark up | 1 | click | the click | colour, text | doc fixed size; lib `#089981` |
-| Arrow mark down | 1 | click | the click | colour, text | doc fixed size; lib `#CC2F3C` |
+| Arrow mark up | 1 | click | the click | colour, text | doc fixed size; lib `#26A69A` |
+| Arrow mark down | 1 | click | the click | colour, text | doc fixed size; lib `#EF5350` |
 | Rectangle | 2 | click-click or drag, Shift = square | 2nd anchor | border, pattern, fill, middle line, extend left/right, text | doc; lib `#9c27b0`, fill 20 % |
 | Rotated rectangle | 3 | edge start, edge end, width point | 3rd click | border, pattern, fill | doc; lib `#4caf50` |
 | Path | any | click each | double-click, Return, Esc (≥ 2 points), right-click | colour, thickness, pattern, start and end heads | doc; lib `#2962FF`, end head |
 | Circle | 2 | centre, then a radius point | 2nd click | border, pattern, fill, text | doc; lib `#FF9800` |
-| Ellipse | 2 | bounding corners, Shift = circle | 2nd anchor | border, pattern, fill, text | doc Shift; corners inferred; lib `#F23645` |
+| Ellipse | 2 | bounding corners, Shift = circle | 2nd anchor | border, pattern, fill, text | doc Shift; corners inferred; lib `#EF5350` |
 | Polyline | any | click each; click the first point to close | double-click, Return, Esc, right-click (open) | border, pattern, fill (closed) | doc; lib `#00bcd4` |
-| Triangle | 3 | 3 clicks | 3rd click | border, pattern, fill | doc anchors; lib `#089981` |
+| Triangle | 3 | 3 clicks | 3rd click | border, pattern, fill | doc anchors; lib `#26A69A` |
 | Arc | 3 | start, end, curvature point | 3rd click | border, pattern, fill | inferred; lib `#e91e63` |
 | Curve | 3 | start, end, control | 3rd click | line, pattern, heads, extend, fill | doc; lib `#2962FF`, no fill |
 | Double curve | 4 | start, end, control 1, control 2 | 4th click | as Curve | doc; lib `#673ab7`, no fill |

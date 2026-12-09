@@ -428,6 +428,30 @@ mod tests {
     }
 
     #[test]
+    fn a_saved_chart_refreshes_only_the_legacy_default_palette() {
+        let mut saved = chart();
+        saved.appearance.bullish = [8, 153, 129];
+        saved.appearance.bearish = [242, 54, 69];
+        saved.appearance.style.candles.down_wick = Some([242, 54, 69, 255]);
+        let restored: PersistedChart =
+            serde_json::from_str(&serde_json::to_string(&saved).unwrap()).unwrap();
+        assert_eq!(
+            restored.appearance.bullish,
+            ChartAppearance::DEFAULT_BULLISH
+        );
+        assert_eq!(
+            restored.appearance.bearish,
+            ChartAppearance::DEFAULT_BEARISH
+        );
+        assert_eq!(restored.appearance.style, saved.appearance.style);
+
+        saved.appearance.bearish = [210, 90, 70];
+        let restored: PersistedChart =
+            serde_json::from_str(&serde_json::to_string(&saved).unwrap()).unwrap();
+        assert_eq!(restored.appearance, saved.appearance);
+    }
+
+    #[test]
     fn an_old_appearance_counts_the_zeros_of_a_tiny_price() {
         let old: ChartAppearance =
             serde_json::from_str(r#"{"bullish":[1,2,3],"bearish":[4,5,6],"axis_decimals":2}"#)

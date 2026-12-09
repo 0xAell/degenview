@@ -29,10 +29,6 @@ pub enum Control {
     Close,
 }
 
-/// The window's application id (Wayland `app_id`, X11 class): what a Linux launcher or taskbar
-/// matches to the `.desktop` file, and so to its icon. Permanent; see `docs/flatpak.md`.
-pub const APP_ID: &str = "es.nico.degenview";
-
 /// The app icon with its corners rounded, for the window systems that draw an icon as it is.
 #[cfg(not(target_os = "macos"))]
 pub fn app_icon() -> std::sync::Arc<egui::IconData> {
@@ -54,7 +50,9 @@ pub fn branded(builder: ViewportBuilder) -> ViewportBuilder {
     }
     #[cfg(not(target_os = "macos"))]
     {
-        builder.with_app_id(APP_ID).with_icon(app_icon())
+        builder
+            .with_app_id(crate::paths::APP_ID)
+            .with_icon(app_icon())
     }
 }
 

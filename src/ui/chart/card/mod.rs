@@ -258,16 +258,6 @@ fn refresh_warning(ui: &egui::Ui, rect: Rect, error: &ProviderError, source: Dat
     );
 }
 
-/// Line colors for the choices of a multi-choice prediction market, in the order they were ticked.
-const SERIES_PALETTE: [Color32; 7] = [
-    Color32::from_rgb(10, 132, 255),
-    Color32::from_rgb(255, 159, 10),
-    Color32::from_rgb(191, 90, 242),
-    Color32::from_rgb(48, 209, 88),
-    Color32::from_rgb(255, 69, 58),
-    Color32::from_rgb(100, 210, 255),
-    Color32::from_rgb(255, 55, 95),
-];
 /// Room between the labels at the ends of the lines, and the longest one drawn.
 const SERIES_LABEL_GAP: f32 = 13.0;
 const SERIES_LABEL_CHARS: usize = 24;
@@ -284,6 +274,7 @@ impl SeriesLine {
     /// left out.
     pub fn build(choices: &[PmSeries], histories: Vec<(String, Vec<Kline>)>) -> Vec<Self> {
         let mut histories: HashMap<String, Vec<Kline>> = histories.into_iter().collect();
+        let palette = crate::ui::kit::chart_series_palette();
         choices
             .iter()
             .enumerate()
@@ -293,7 +284,7 @@ impl SeriesLine {
                     .filter(|candles| !candles.is_empty())?;
                 Some(Self {
                     label: choice.label.clone(),
-                    color: SERIES_PALETTE[index % SERIES_PALETTE.len()],
+                    color: palette[index % palette.len()],
                     candles,
                 })
             })

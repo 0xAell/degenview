@@ -2,12 +2,11 @@
 //! what their labels say and the few switches each tool has. Pure, no egui types.
 //!
 //! A tool's levels are a short list the user edits (add, remove, reorder, restore the defaults), held
-//! in a fixed-size array so [`DrawingStyle`](super::DrawingStyle) stays `Copy`. The defaults are
-//! TradingView's: the Charting Library's `<Name>LineToolOverrides` pages give each tool's levels,
-//! colours and switches (see `docs/fibonacci-gann-tools.md` for what is **lib** and what is
-//! **inferred**).
+//! in a fixed-size array so [`DrawingStyle`](super::DrawingStyle) stays `Copy`. TradingView's
+//! Charting Library provides the level and switch defaults. Teal and red use the candle palette.
 
-use crate::model::chart::kind::{LineDash, Rgba};
+use crate::model::ChartAppearance;
+use crate::model::chart::kind::{LineDash, Rgba, rgba};
 use crate::model::drawings::style::{
     HorizontalAlign, MAX_LEVEL_RATIO, MAX_STROKE_WIDTH, MiddleLine, VerticalAlign,
 };
@@ -22,10 +21,10 @@ pub const MAX_LEVELS: usize = 24;
 pub const MAX_SMALL_LEVELS: usize = 12;
 
 const GRAY: Rgba = [120, 123, 134, 255];
-const RED: Rgba = [242, 54, 69, 255];
+const RED: Rgba = rgba(ChartAppearance::DEFAULT_BEARISH, 255);
 const ORANGE: Rgba = [255, 152, 0, 255];
 const GREEN: Rgba = [76, 175, 80, 255];
-const TEAL: Rgba = [8, 153, 129, 255];
+const TEAL: Rgba = rgba(ChartAppearance::DEFAULT_BULLISH, 255);
 const CYAN: Rgba = [0, 188, 212, 255];
 const BLUE: Rgba = [41, 98, 255, 255];
 const PURPLE: Rgba = [156, 39, 176, 255];

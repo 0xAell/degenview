@@ -10,6 +10,7 @@ mod text_fields;
 #[cfg(test)]
 pub(crate) use coverage::covers;
 
+use crate::model::ChartAppearance;
 use degenview_market_core::market::quote::ExtendedSession;
 use eframe::egui::{self, Color32};
 use serde::{Deserialize, Serialize};
@@ -45,8 +46,7 @@ impl AppTheme {
 
 pub const THEME_KEY: &str = "appTheme";
 
-/// The neutral colours that change with the theme. Accents and chart semantics (up, down,
-/// replay…) stay the same in both.
+/// Surfaces and text shared by the app shell, chart, and editor.
 #[derive(Clone, Copy, Debug)]
 struct Palette {
     background: Color32,
@@ -68,36 +68,35 @@ struct Palette {
 }
 
 const DARK: Palette = Palette {
-    background: Color32::from_rgb(18, 22, 25),
-    chrome: Color32::from_rgb(24, 29, 32),
-    tab_strip: Color32::from_rgb(21, 25, 28),
-    surface: Color32::from_rgb(20, 26, 28),
-    surface_selected: Color32::from_rgb(34, 41, 44),
-    border: Color32::from_rgb(44, 53, 57),
-    grid: Color32::from_rgb(36, 44, 48),
-    text_primary: Color32::from_rgb(235, 235, 240),
-    text_secondary: Color32::from_rgb(152, 152, 157),
-    text_tertiary: Color32::from_rgb(98, 98, 102),
-    separator: Color32::from_rgb(44, 53, 57),
-    editor_background: Color32::from_rgb(14, 19, 21),
+    background: Color32::from_rgb(20, 30, 35),
+    chrome: Color32::from_rgb(25, 36, 41),
+    tab_strip: Color32::from_rgb(19, 29, 34),
+    surface: Color32::from_rgb(23, 34, 39),
+    surface_selected: Color32::from_rgb(33, 52, 57),
+    border: Color32::from_rgb(45, 64, 69),
+    grid: Color32::from_rgb(33, 49, 54),
+    text_primary: Color32::from_rgb(225, 235, 234),
+    text_secondary: Color32::from_rgb(157, 178, 180),
+    text_tertiary: Color32::from_rgb(123, 145, 148),
+    separator: Color32::from_rgb(42, 59, 64),
+    editor_background: Color32::from_rgb(16, 25, 30),
     ink: Color32::WHITE,
 };
 
-/// macOS's light system colours: `windowBackgroundColor`, white content, `labelColor` at the
-/// secondary/tertiary opacities over white.
+/// Cool paper surfaces with progressively quieter slate text.
 const LIGHT: Palette = Palette {
-    background: Color32::from_rgb(246, 246, 247),
-    chrome: Color32::from_rgb(236, 236, 238),
-    tab_strip: Color32::from_rgb(219, 220, 224),
-    surface: Color32::from_rgb(255, 255, 255),
-    surface_selected: Color32::from_rgb(226, 228, 232),
-    border: Color32::from_rgb(208, 209, 213),
-    grid: Color32::from_rgb(236, 237, 240),
-    text_primary: Color32::from_rgb(29, 29, 31),
-    text_secondary: Color32::from_rgb(110, 110, 115),
-    text_tertiary: Color32::from_rgb(170, 170, 175),
-    separator: Color32::from_rgb(218, 219, 222),
-    editor_background: Color32::from_rgb(255, 255, 255),
+    background: Color32::from_rgb(242, 247, 247),
+    chrome: Color32::from_rgb(232, 239, 240),
+    tab_strip: Color32::from_rgb(220, 231, 232),
+    surface: Color32::from_rgb(251, 253, 253),
+    surface_selected: Color32::from_rgb(221, 235, 234),
+    border: Color32::from_rgb(202, 216, 217),
+    grid: Color32::from_rgb(228, 237, 237),
+    text_primary: Color32::from_rgb(31, 48, 51),
+    text_secondary: Color32::from_rgb(82, 105, 109),
+    text_tertiary: Color32::from_rgb(104, 121, 124),
+    separator: Color32::from_rgb(212, 225, 225),
+    editor_background: Color32::from_rgb(251, 253, 253),
     ink: Color32::BLACK,
 };
 
@@ -206,10 +205,12 @@ pub fn tab_strip() -> Color32 {
 pub fn surface() -> Color32 {
     palette().surface
 }
-/// A chart's background when its canvas sets none: `#1A1A1A` on dark and
-/// white on light. The rest of the app keeps [`surface`].
+/// The plot sits a shade below surrounding panels in dark mode and uses cool paper in light mode.
 pub fn chart_surface() -> Color32 {
-    pick(Color32::from_rgb(26, 26, 26), Color32::WHITE)
+    pick(
+        Color32::from_rgb(16, 26, 32),
+        Color32::from_rgb(251, 253, 253),
+    )
 }
 pub fn surface_selected() -> Color32 {
     palette().surface_selected
@@ -240,9 +241,9 @@ pub fn separator() -> Color32 {
 pub fn editor_background() -> Color32 {
     palette().editor_background
 }
-/// The raised plate under a selected segment: a lifted grey on dark, white on light.
+/// The raised plate under a selected segment.
 pub fn selected_plate() -> Color32 {
-    pick(Color32::from_rgb(74, 83, 88), Color32::WHITE)
+    pick(Color32::from_rgb(55, 77, 82), LIGHT.surface)
 }
 /// Text and glyphs on [`selected_plate`].
 pub fn on_selected_plate() -> Color32 {
@@ -259,7 +260,7 @@ pub fn selected_stroke() -> egui::Stroke {
 }
 /// A bordered push button or stepper's bezel (`controlColor`).
 pub fn control_fill() -> Color32 {
-    pick(Color32::from_rgb(49, 56, 60), Color32::WHITE)
+    pick(Color32::from_rgb(41, 57, 62), LIGHT.surface)
 }
 /// `NSColor.windowBackgroundColor`: the gutter.
 pub fn gutter_background() -> Color32 {
@@ -381,13 +382,13 @@ pub fn event_split() -> Color32 {
     )
 }
 
-pub const UP: Color32 = Color32::from_rgb(23, 201, 114);
-pub const DOWN: Color32 = Color32::from_rgb(245, 72, 76);
-pub const ACCENT: Color32 = Color32::from_rgb(191, 82, 203);
-pub const EMA: Color32 = Color32::from_rgb(255, 165, 0);
-pub const BOLLINGER: Color32 = Color32::from_rgb(0, 200, 255);
+pub const UP: Color32 = WIN;
+pub const DOWN: Color32 = LOSS;
+pub const ACCENT: Color32 = Color32::from_rgb(105, 181, 172);
+pub const EMA: Color32 = Color32::from_rgb(217, 161, 102);
+pub const BOLLINGER: Color32 = Color32::from_rgb(108, 164, 181);
 /// Marks a time-travelled chart: replay bar, plot border and badge.
-pub const REPLAY: Color32 = Color32::from_rgb(255, 149, 0);
+pub const REPLAY: Color32 = Color32::from_rgb(228, 165, 95);
 
 pub fn install(ctx: &egui::Context, theme: AppTheme) {
     install_styles(ctx);
@@ -483,14 +484,14 @@ fn visuals(theme: egui::Theme, palette: &Palette) -> egui::Visuals {
 
 // MARK: Pine Studio tokens (Swift dark appearance: macOS system colours, quaternary fills)
 
-pub const YELLOW: Color32 = Color32::from_rgb(255, 214, 10);
-pub const ORANGE: Color32 = Color32::from_rgb(255, 159, 10);
+pub const YELLOW: Color32 = Color32::from_rgb(227, 193, 112);
+pub const ORANGE: Color32 = Color32::from_rgb(223, 162, 94);
 /// The pre market (TradingView's orange) and the post market (TradingView's blue: data colour,
 /// the one place blue is used).
 pub const PRE_MARKET: Color32 = ORANGE;
-pub const POST_MARKET: Color32 = Color32::from_rgb(41, 98, 255);
+pub const POST_MARKET: Color32 = Color32::from_rgb(103, 148, 205);
 /// The night session (TradingView's purple).
-pub const OVERNIGHT: Color32 = Color32::from_rgb(142, 36, 170);
+pub const OVERNIGHT: Color32 = Color32::from_rgb(153, 128, 182);
 
 /// The colour of a price traded outside the regular session.
 pub fn extended_session(session: ExtendedSession) -> Color32 {
@@ -500,8 +501,29 @@ pub fn extended_session(session: ExtendedSession) -> Color32 {
         ExtendedSession::Overnight => OVERNIGHT,
     }
 }
-pub const WIN: Color32 = Color32::from_rgb(0x26, 0xA6, 0x9A);
-pub const LOSS: Color32 = Color32::from_rgb(0xEF, 0x53, 0x50);
+pub const WIN: Color32 = {
+    let [r, g, b] = ChartAppearance::DEFAULT_BULLISH;
+    Color32::from_rgb(r, g, b)
+};
+pub const LOSS: Color32 = {
+    let [r, g, b] = ChartAppearance::DEFAULT_BEARISH;
+    Color32::from_rgb(r, g, b)
+};
+
+/// Gain and loss text use deeper tones on the light palette for contrast at small sizes.
+pub fn gain_text() -> Color32 {
+    pick(
+        Color32::from_rgb(107, 202, 187),
+        Color32::from_rgb(22, 108, 100),
+    )
+}
+
+pub fn loss_text() -> Color32 {
+    pick(
+        Color32::from_rgb(242, 141, 141),
+        Color32::from_rgb(169, 59, 66),
+    )
+}
 
 /// The label colour at `alpha` (0–255): white on dark, black on light. The `.quaternary`
 /// family of fills and hover washes.

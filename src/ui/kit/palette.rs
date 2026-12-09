@@ -6,9 +6,9 @@ use eframe::egui::Color32;
 
 /// `Color.accentColor` with the system default (blue) accent.
 pub const ACCENT: Color32 = theme::SYSTEM_ACCENT;
-pub const GREEN: Color32 = Color32::from_rgb(48, 209, 88);
-pub const ORANGE: Color32 = Color32::from_rgb(255, 159, 10);
-pub const RED: Color32 = Color32::from_rgb(255, 69, 58);
+pub const GREEN: Color32 = theme::UP;
+pub const ORANGE: Color32 = theme::ORANGE;
+pub const RED: Color32 = theme::DOWN;
 /// `windowBackgroundColor`, behind cards and around sheets.
 pub fn window() -> Color32 {
     theme::chrome()
@@ -46,18 +46,12 @@ impl Tone {
     /// bare system colours are for dots and icons; text in them looks cheap.
     pub fn text(self) -> Color32 {
         match self {
-            Self::Good => theme::pick(
-                Color32::from_rgb(126, 214, 154),
-                Color32::from_rgb(20, 108, 48),
-            ),
+            Self::Good => theme::gain_text(),
             Self::Warning => theme::pick(
                 Color32::from_rgb(244, 190, 112),
                 Color32::from_rgb(140, 84, 0),
             ),
-            Self::Bad => theme::pick(
-                Color32::from_rgb(255, 142, 132),
-                Color32::from_rgb(168, 30, 24),
-            ),
+            Self::Bad => theme::loss_text(),
             Self::Neutral => theme::text_secondary(),
         }
     }
@@ -67,16 +61,16 @@ impl Tone {
     pub fn dot(self) -> Color32 {
         match self {
             Self::Good => theme::pick(
-                Color32::from_rgb(98, 204, 132),
-                Color32::from_rgb(40, 150, 76),
+                Color32::from_rgb(99, 183, 171),
+                Color32::from_rgb(27, 130, 118),
             ),
             Self::Warning => theme::pick(
-                Color32::from_rgb(240, 172, 64),
-                Color32::from_rgb(204, 132, 14),
+                Color32::from_rgb(222, 176, 111),
+                Color32::from_rgb(164, 108, 40),
             ),
             Self::Bad => theme::pick(
-                Color32::from_rgb(255, 110, 100),
-                Color32::from_rgb(210, 56, 48),
+                Color32::from_rgb(230, 124, 125),
+                Color32::from_rgb(188, 71, 76),
             ),
             Self::Neutral => theme::text_tertiary(),
         }
@@ -94,5 +88,33 @@ impl Tone {
     /// The hairline round a pill, so it keeps its shape on any card.
     pub fn edge(self) -> Color32 {
         theme::with_alpha(self.text(), theme::pick_value(0.26, 0.24))
+    }
+}
+
+pub fn chart_series_palette() -> [Color32; crate::model::overlay::PALETTE.len()] {
+    crate::model::overlay::PALETTE.map(|hex| {
+        let color = crate::model::editor_theme::Rgba::hex(hex);
+        Color32::from_rgb(color.r, color.g, color.b)
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::model::editor_theme::{Rgba, contrast::contrast_ratio};
+
+    #[test]
+    fn categorical_colors_read_on_light_and_dark_charts() {
+        let _restore = theme::RestoreDefaultTheme;
+        let ctx = eframe::egui::Context::default();
+        for mode in [theme::AppTheme::Dark, theme::AppTheme::Light] {
+            theme::apply(&ctx, mode);
+            let surface = theme::chart_surface();
+            let bg = Rgba::new(surface.r(), surface.g(), surface.b(), 255);
+            for color in chart_series_palette() {
+                let ink = Rgba::new(color.r(), color.g(), color.b(), 255);
+                assert!(contrast_ratio(ink, bg) >= 3.0, "{mode:?}: {ink:?}");
+            }
+        }
     }
 }

@@ -4,7 +4,11 @@
 
 use std::path::PathBuf;
 
-const APP_DIR: &str = "es.nico.degenview";
+/// The window application id and the storage namespace for a separately bundled build.
+pub(crate) const APP_ID: &str = match option_env!("DEGENVIEW_APP_ID") {
+    Some(id) => id,
+    None => "es.nico.degenview",
+};
 
 /// The app's data directory: `~/Library/Application Support` on macOS, `%APPDATA%` on Windows,
 /// `$XDG_DATA_HOME` (or `~/.local/share`) elsewhere.
@@ -20,7 +24,7 @@ pub fn data_dir() -> Option<PathBuf> {
             None => PathBuf::from(env("HOME")?).join(".local/share"),
         }
     };
-    Some(base.join(APP_DIR))
+    Some(base.join(APP_ID))
 }
 
 /// Overrides `cache_dir` (dev runs and manual verification against a scratch directory).
@@ -49,17 +53,17 @@ fn cache_dir_from(
     Some(if macos {
         PathBuf::from(env("HOME")?)
             .join("Library/Caches")
-            .join(APP_DIR)
+            .join(APP_ID)
     } else if windows {
         PathBuf::from(env("LOCALAPPDATA").or_else(|| env("APPDATA"))?)
-            .join(APP_DIR)
+            .join(APP_ID)
             .join("Cache")
     } else {
         match env("XDG_CACHE_HOME") {
             Some(dir) => PathBuf::from(dir),
             None => PathBuf::from(env("HOME")?).join(".cache"),
         }
-        .join(APP_DIR)
+        .join(APP_ID)
     })
 }
 

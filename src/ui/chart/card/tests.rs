@@ -92,8 +92,9 @@ fn lines_follow_the_order_of_the_choices_and_skip_empty_histories() {
     let labels: Vec<&str> = lines.iter().map(|line| line.label.as_str()).collect();
     assert_eq!(labels, ["A", "C"]);
     // The color is the choice's place among those ticked, even when an earlier one is empty.
-    assert_eq!(lines[0].color, SERIES_PALETTE[0]);
-    assert_eq!(lines[1].color, SERIES_PALETTE[2]);
+    let palette = crate::ui::kit::chart_series_palette();
+    assert_eq!(lines[0].color, palette[0]);
+    assert_eq!(lines[1].color, palette[2]);
 }
 
 #[test]

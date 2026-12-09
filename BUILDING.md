@@ -48,6 +48,10 @@ profiles (Developer ID, for the App IDs `es.nico.degenview` and `es.nico.degenvi
 are required. `keychain-access-groups` is a restricted entitlement, and macOS kills a signed
 build at launch without a profile that grants it.
 
+When repackaging a separate local build, set `DEGENVIEW_APP_ID` while compiling and use that same
+identifier in the app's `Info.plist`. This gives the local bundle its own settings, database
+and cache.
+
 ```bash
 DEGENVIEW_CODESIGN_IDENTITY="Developer ID Application: Example (TEAMID)" \
 DEGENVIEW_KEYCHAIN_ACCESS_GROUP="TEAMID.es.nico.degenview.shared" \

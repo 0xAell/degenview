@@ -34,9 +34,9 @@ pub enum OverlayScale {
     Own(OverlayId),
 }
 
-/// The palette new overlays take their colour from, in order.
+/// The default colors for comparisons and other charts with distinct categories.
 pub const PALETTE: [u32; 8] = [
-    0x2962FF, 0xFF9800, 0xBF5AF2, 0x00BCD4, 0xFF375F, 0xFFD60A, 0x30D158, 0x8E8E93,
+    0x5C8FC5, 0xB58A54, 0x9881B8, 0x408E83, 0xBD7183, 0x649BA8, 0x818B4E, 0x777F9A,
 ];
 
 pub const DEFAULT_WIDTH: f32 = 1.5;

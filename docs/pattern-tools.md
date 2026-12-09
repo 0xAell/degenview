@@ -27,10 +27,10 @@ pivot is placed.
 
 | Tool | Pivots (placement order) | What is drawn | Default (lib unless noted) |
 |---|---|---|---|
-| XABCD pattern | 5: X, A, B, C, D (**doc**) | the zigzag; triangles XAB and BCD filled; four dashed lines X-B, A-C, B-D, X-D each carrying a ratio | `#089981` (**inferred**: no override page), 2 px, fill 15 %, white 12 px labels |
+| XABCD pattern | 5: X, A, B, C, D (**doc**) | the zigzag; triangles XAB and BCD filled; four dashed lines X-B, A-C, B-D, X-D each carrying a ratio | `#26A69A` (**inferred**: no override page), 2 px, fill 15 %, white 12 px labels |
 | Cypher pattern | 5: X, A, B, C, D (**doc**) | the zigzag; triangles XAB and BCD filled; dashed X-B, X-C, X-D with ratios | `#2962FF`, 2 px, fill 15 % |
-| Head and shoulders | 7 (**inferred**): start, left shoulder, left trough, head, right trough, right shoulder, end | the zigzag; the neckline through the two troughs from the first pivot's time to the last's; each shoulder and the head filled between the zigzag and the neckline; "Left Shoulder", "Head", "Right Shoulder" | `#089981`, 2 px, fill 15 % |
-| ABCD pattern | 4: A, B, C, D (**doc**) | the zigzag; dashed A-C and B-D with ratios; no fill (the library has none) | `#089981`, 2 px |
+| Head and shoulders | 7 (**inferred**): start, left shoulder, left trough, head, right trough, right shoulder, end | the zigzag; the neckline through the two troughs from the first pivot's time to the last's; each shoulder and the head filled between the zigzag and the neckline; "Left Shoulder", "Head", "Right Shoulder" | `#26A69A`, 2 px, fill 15 % |
+| ABCD pattern | 4: A, B, C, D (**doc**) | the zigzag; dashed A-C and B-D with ratios; no fill (the library has none) | `#26A69A`, 2 px |
 | Triangle pattern | 4: A, B, C, D (**doc**: "four alternating highs and lows") | the zigzag, the lines A-C and B-D run on to their apex, the region between them filled | `#673AB7`, 2 px, fill 15 % |
 | Three drives pattern | 6 (**inferred**): start, 1, A, 2, C, 3 | the zigzag filled as one polygon; dashed lines start-A, 1-2, A-C, 2-3 with ratios; labels 1, A, 2, C, 3 | `#673AB7`, 2 px, fill `rgba(149,40,204,.5)` |
 | Elliott impulse wave (1·2·3·4·5) | 6: the start, then the end of each wave | the zigzag; a label at the end of each wave | `#3D85C6`, 2 px, degree Intermediate |

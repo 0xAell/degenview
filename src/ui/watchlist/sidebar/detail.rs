@@ -234,9 +234,9 @@ fn updated(ui: &egui::Ui, at: Pos2, width: f32, timestamp_ms: i64) {
 fn extended_block(ui: &egui::Ui, at: Pos2, width: f32, extended: &ExtendedQuote) {
     let (change, percent) = extended.change();
     let move_color = if change > 0.0 {
-        theme::UP
+        theme::gain_text()
     } else if change < 0.0 {
-        theme::DOWN
+        theme::loss_text()
     } else {
         theme::text_secondary()
     };
@@ -409,8 +409,8 @@ pub(super) fn detail_panel(
     // What it is worth: the price large, its unit, and how it moved.
     let direction = quote::direction(shown);
     let move_color = match direction {
-        Direction::Up => theme::UP,
-        Direction::Down => theme::DOWN,
+        Direction::Up => theme::gain_text(),
+        Direction::Down => theme::loss_text(),
         Direction::Flat => theme::text_secondary(),
     };
     let format = PriceFormat::quoted(source, &item.instrument.symbol);

@@ -6,7 +6,8 @@
 //! canvas), and every struct decodes from an older or partial row through `#[serde(default)]`.
 
 use crate::i18n::{tr, tr_c};
-use crate::model::chart::kind::{LineDash, PriceSource, Rgba};
+use crate::model::ChartAppearance;
+use crate::model::chart::kind::{LineDash, PriceSource, Rgba, rgba};
 use crate::model::fib::style::FibStyle;
 use crate::model::forecast::style::{
     GhostOptions, MeasureOptions, PositionOptions, ProfileOptions, VwapOptions,
@@ -436,8 +437,8 @@ pub fn default_pitchfork_levels() -> [Level; PITCHFORK_LEVELS] {
     [
         level(0.25, [255, 183, 77, 255], false),
         level(0.382, [129, 199, 132, 255], false),
-        level(0.5, [8, 153, 129, 255], true),
-        level(0.618, [8, 153, 129, 255], false),
+        level(0.5, rgba(ChartAppearance::DEFAULT_BULLISH, 255), true),
+        level(0.618, rgba(ChartAppearance::DEFAULT_BULLISH, 255), false),
         level(0.75, [0, 188, 212, 255], false),
         level(1.0, [41, 98, 255, 255], true),
         level(1.5, [156, 39, 176, 255], false),
@@ -492,7 +493,7 @@ impl Default for RegressionOptions {
             lower_dev: -2.0,
             base: MiddleLine {
                 enabled: true,
-                color: [242, 54, 69, 77],
+                color: rgba(ChartAppearance::DEFAULT_BEARISH, 77),
                 width: 1.0,
                 dash: LineDash::Dashed,
             },

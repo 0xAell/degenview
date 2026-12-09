@@ -206,20 +206,20 @@ fn default_dark() -> ChartAppearance {
         canvas: ChartCanvas {
             background: BackgroundAppearance {
                 mode: BackgroundMode::Solid,
-                solid: Some([20, 26, 28, 255]),
+                solid: Some([16, 26, 32, 255]),
                 ..BackgroundAppearance::default()
             },
             vertical_grid: LineAppearance {
-                color: Some([90, 105, 112, 70]),
+                color: Some([27, 42, 47, 255]),
                 ..LineAppearance::default()
             },
             horizontal_grid: LineAppearance {
-                color: Some([90, 105, 112, 110]),
+                color: Some([33, 49, 54, 255]),
                 ..LineAppearance::default()
             },
             scales: ScaleAppearance {
-                text_color: Some([152, 152, 157, 255]),
-                line_color: Some([57, 68, 73, 255]),
+                text_color: Some([157, 178, 180, 255]),
+                line_color: Some([45, 64, 69, 255]),
                 ..ScaleAppearance::default()
             },
             ..ChartCanvas::default()
@@ -233,24 +233,24 @@ fn default_light() -> ChartAppearance {
         canvas: ChartCanvas {
             background: BackgroundAppearance {
                 mode: BackgroundMode::Solid,
-                solid: Some([255, 255, 255, 255]),
+                solid: Some([251, 253, 253, 255]),
                 ..BackgroundAppearance::default()
             },
             vertical_grid: LineAppearance {
-                color: Some([200, 203, 210, 90]),
+                color: Some([237, 244, 244, 255]),
                 ..LineAppearance::default()
             },
             horizontal_grid: LineAppearance {
-                color: Some([200, 203, 210, 140]),
+                color: Some([228, 237, 237, 255]),
                 ..LineAppearance::default()
             },
             crosshair: LineAppearance {
-                color: Some([90, 90, 98, 200]),
+                color: Some([82, 105, 109, 200]),
                 ..LineAppearance::new(LineDash::Dashed)
             },
             scales: ScaleAppearance {
-                text_color: Some([110, 110, 115, 255]),
-                line_color: Some([208, 209, 213, 255]),
+                text_color: Some([82, 105, 109, 255]),
+                line_color: Some([202, 216, 217, 255]),
                 ..ScaleAppearance::default()
             },
             ..ChartCanvas::default()
@@ -330,8 +330,8 @@ fn presentation() -> ChartAppearance {
         canvas: ChartCanvas {
             background: BackgroundAppearance {
                 mode: BackgroundMode::Gradient,
-                top: Some([22, 28, 36, 255]),
-                bottom: Some([30, 50, 92, 255]),
+                top: Some([16, 26, 32, 255]),
+                bottom: Some([26, 55, 60, 255]),
                 ..BackgroundAppearance::default()
             },
             horizontal_grid: LineAppearance {
