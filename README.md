@@ -21,13 +21,17 @@ No account. No subscription.
 
 ## Chart polish fork
 
-This fork of [DegenView](https://github.com/degenview/degenview) uses slate surfaces, subdued
-grids, and a teal and coral palette across charts and market views. Rising candles use
-`#26A69A` and falling candles use `#EF5350`. Saved charts with the original default candle
-pair adopt the new colors. Custom chart and template colors are preserved.
+This fork of [DegenView](https://github.com/degenview/degenview) uses elevated Hyperliquid-inspired
+slate-teal surfaces (`#152128` chart backdrop), subdued grids, `#50D2C1` mint-cyan accents, and a
+soft seafoam-teal and dusty-rose palette across charts and market views. Rising candles use
+`#2EB29A` and falling candles use `#DB667A`. Saved charts with legacy default candle pairs adopt
+the new colors automatically while custom chart and template colors are preserved.
 
+- Switching back and forth across visited timeframes restores candles immediately without blanking
+  or spinner flicker.
 - Zoom moves continuously between whole-bar positions, and two-finger swipes keep their direction.
-- Zoomed-out candles and OHLC bars are grouped by screen column while preserving their price range.
+- Zoomed-out candles, OHLC bars, polylines, areas, EMA, and Bollinger bands are grouped or
+  decimated by physical pixel column while preserving price extremes.
 - On Apple Silicon, the Metal renderer uses a low-latency frame queue by default and smooths
   the edges of chart fills.
 

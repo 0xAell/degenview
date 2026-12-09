@@ -53,6 +53,23 @@ pub(super) fn is_rationed(source: DataSource) -> bool {
 
 /// A replay that leaves a chart fewer bars than this has it fetch older ones.
 const REPLAY_CONTEXT: usize = 200;
+/// Visited timeframes kept warm in RAM per chart so rapid timeframe switching is instant.
+const MAX_CACHED_TIMEFRAMES: usize = 12;
+/// Maximum age of a per-chart cached timeframe before it is discarded rather than shown first.
+const MAX_CACHED_TIMEFRAME_AGE: Duration = Duration::from_secs(600);
+/// Age below which a cached timeframe was just fetched, skipping an immediate duplicate refresh.
+const FRESH_CACHED_TIMEFRAME_AGE: Duration = Duration::from_millis(1_500);
+
+/// One timeframe's loaded candles kept warm on [`Chart`] for zero-flicker timeframe switching.
+#[derive(Clone)]
+pub(super) struct CachedTimeframe {
+    timeframe: Timeframe,
+    session: SessionMode,
+    candles: Vec<Kline>,
+    older: OlderHistory,
+    stored_at: Instant,
+    data_ms: Option<i64>,
+}
 
 /// One chart's runtime state: market data, fetch result, and view.
 pub(super) struct Chart {
@@ -107,6 +124,9 @@ pub(super) struct Chart {
     /// The card's own price demand and feeds, made the first frame it is drawn with an app that
     /// has portfolios (`ChartWorkspace::set_card_env`). Dropping it releases the demand.
     pub(super) card_runtime: Option<CardRuntime>,
+    /// Recently visited timeframes for this chart's current `(source, symbol)`, cleared on any
+    /// market replacement so switching back and forth across timeframes is instant and flicker-free.
+    pub(super) timeframe_cache: Vec<CachedTimeframe>,
 }
 
 /// The market a chart shows, as undo puts it back: what names it and how it is titled, never the
@@ -200,6 +220,7 @@ impl Chart {
             image_url: None,
             card: None,
             card_runtime: None,
+            timeframe_cache: Vec::new(),
         }
     }
 
@@ -358,10 +379,67 @@ impl Chart {
     fn clear_market_data(&mut self) {
         self.chart.set_series(Vec::new());
         self.pm_series.clear();
+        self.timeframe_cache.clear();
         self.last_paper_quote = None;
         self.last_data_ms = None;
         self.data_timeframe = None;
         self.forget_candles();
+    }
+
+    /// Snapshots the currently loaded timeframe's candles into [`Self::timeframe_cache`] so
+    /// returning to this timeframe on the same market renders immediately with zero blank flash.
+    pub(super) fn remember_current_timeframe(&mut self) {
+        let Some(timeframe) = self.data_timeframe else {
+            return;
+        };
+        if !self.is_market() || !self.pm_series.is_empty() || self.candles.is_empty() {
+            return;
+        }
+        let session = self.shown_session;
+        self.timeframe_cache
+            .retain(|entry| !(entry.timeframe == timeframe && entry.session == session));
+        if self.timeframe_cache.len() >= MAX_CACHED_TIMEFRAMES {
+            self.timeframe_cache.remove(0);
+        }
+        self.timeframe_cache.push(CachedTimeframe {
+            timeframe,
+            session,
+            candles: self.candles.clone(),
+            older: self.older,
+            stored_at: Instant::now(),
+            data_ms: self.last_data_ms,
+        });
+    }
+
+    /// Restores `timeframe` synchronously from [`Self::timeframe_cache`] if a warm entry exists.
+    /// Returns `Some(needs_refresh)` on hit (`true` when older than [`FRESH_CACHED_TIMEFRAME_AGE`]),
+    /// or `None` on miss.
+    pub(super) fn restore_cached_timeframe(&mut self, timeframe: Timeframe) -> Option<bool> {
+        if !self.is_market() || !self.pm_series.is_empty() {
+            return None;
+        }
+        self.show_session_of(timeframe);
+        let session = self.shown_session;
+        let now = Instant::now();
+        self.timeframe_cache
+            .retain(|entry| now.duration_since(entry.stored_at) < MAX_CACHED_TIMEFRAME_AGE);
+        let index = self
+            .timeframe_cache
+            .iter()
+            .position(|entry| entry.timeframe == timeframe && entry.session == session)?;
+        let entry = self.timeframe_cache[index].clone();
+        self.candles = entry.candles;
+        self.older = entry.older;
+        self.older_inbox = None;
+        self.error = None;
+        self.loading = false;
+        self.chart
+            .set_market_volume(self.source.provides_volume(&self.symbol, timeframe));
+        self.note_arrival(
+            timeframe,
+            entry.data_ms.unwrap_or_else(crate::clock::now_ms),
+        );
+        Some(now.duration_since(entry.stored_at) >= FRESH_CACHED_TIMEFRAME_AGE)
     }
 
     /// Everything a session or a layout keeps of the chart, and a copy of it is made from.
@@ -694,6 +772,7 @@ impl Chart {
             Ok(page) => {
                 let added = market::history::prepend(&mut self.candles, page);
                 self.older.arrived(added);
+                self.remember_current_timeframe();
             }
             Err(_) => self.older.failed(Instant::now()),
         }
@@ -735,6 +814,7 @@ impl Chart {
                 }
                 self.error = None;
                 self.note_arrival(timeframe, crate::clock::now_ms());
+                self.remember_current_timeframe();
             }
             Err(error) => self.error = Some(error),
         }

@@ -2,7 +2,7 @@ use crate::model::{ChartCanvas, ChartStyle, PriceFormat, SmallPrices};
 use serde::{Deserialize, Serialize};
 
 /// Per-chart colors, price-axis precision, chart type and canvas. New charts use
-/// the teal (`#26A69A`) and red (`#EF5350`) candle palette.
+/// the Hyperliquid-inspired seafoam teal (`#2EB29A`) and dusty rose (`#DB667A`) candle palette.
 #[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(from = "StoredAppearance")]
 pub struct ChartAppearance {
@@ -33,8 +33,8 @@ impl Default for ChartAppearance {
 }
 
 impl ChartAppearance {
-    pub(crate) const DEFAULT_BULLISH: [u8; 3] = [38, 166, 154];
-    pub(crate) const DEFAULT_BEARISH: [u8; 3] = [239, 83, 80];
+    pub(crate) const DEFAULT_BULLISH: [u8; 3] = [46, 178, 154];
+    pub(crate) const DEFAULT_BEARISH: [u8; 3] = [219, 102, 122];
 
     /// How this chart prints a price on its axis, crosshair, readouts and drawings.
     pub fn price_format(&self) -> PriceFormat {
@@ -74,10 +74,12 @@ impl Default for StoredAppearance {
 
 impl From<StoredAppearance> for ChartAppearance {
     fn from(stored: StoredAppearance) -> Self {
-        // Upstream saved the inherited colors verbatim. Refresh that exact pair and leave
-        // a palette with any customized side, as well as per-series overrides, intact.
+        // Upstream and earlier builds saved their default candle pairs verbatim. Refresh those
+        // exact factory pairs and leave any customized side or per-series override intact.
         let (bullish, bearish) = match (stored.bullish, stored.bearish) {
-            ([8, 153, 129], [242, 54, 69]) => (Self::DEFAULT_BULLISH, Self::DEFAULT_BEARISH),
+            ([8, 153, 129], [242, 54, 69]) | ([38, 166, 154], [239, 83, 80]) => {
+                (Self::DEFAULT_BULLISH, Self::DEFAULT_BEARISH)
+            }
             colors => colors,
         };
         Self {

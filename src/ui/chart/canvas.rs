@@ -161,10 +161,9 @@ impl CanvasStyle {
             BackgroundMode::Gradient => Fill::Gradient {
                 top: background.top.map_or(surface, rgba),
                 // The surface leaning towards the accent: a visible but quiet gradient.
-                bottom: background.bottom.map_or_else(
-                    || mix(surface, theme::SYSTEM_ACCENT, colors.gradient_tint),
-                    rgba,
-                ),
+                bottom: background
+                    .bottom
+                    .map_or_else(|| mix(surface, theme::ACCENT, colors.gradient_tint), rgba),
             },
         };
         let grid = colors.grid;

@@ -3,12 +3,12 @@
     "kind": "fixed",
     "rank": 5,
     "text": {
-      "en": "Charts zoom smoothly, horizontal trackpad swipes keep from changing the zoom, and tightly packed candles flicker less as you scroll.",
-      "de": "Charts zoomen stufenlos, horizontale Trackpad-Gesten ändern den Zoom nicht mehr, und dicht stehende Kerzen flimmern beim Scrollen weniger.",
-      "es": "Los gráficos amplían y reducen la vista con suavidad, los gestos horizontales del panel táctil conservan el zoom y las velas juntas parpadean menos al desplazarse.",
-      "hi": "चार्ट में ज़ूम सहज है, ट्रैकपैड पर आड़े स्वाइप से ज़ूम नहीं बदलता और स्क्रॉल करते समय पास-पास की कैंडल कम झिलमिलाती हैं।",
-      "ru": "Масштаб графика меняется плавно, горизонтальные жесты на трекпаде не сбивают масштаб, а плотно расположенные свечи меньше мерцают при прокрутке.",
-      "zh": "图表缩放更平滑，触控板横向滑动时缩放比例保持不变，滚动时密集的蜡烛图闪烁更少。"
+      "en": "Charts adopt a softer Hyperliquid-inspired slate-teal and rose palette, switch rapidly across visited timeframes without blanking or flicker, zoom smoothly, and decimate dense candles, lines, and bands per pixel column.",
+      "de": "Charts nutzen eine weichere, von Hyperliquid inspirierte Schiefer-Türkis- und Rosé-Palette, wechseln ohne Flackern zwischen besuchten Zeitrahmen, zoomen stufenlos und fassen dichte Kerzen, Linien und Bänder pro Pixelspalte zusammen.",
+      "es": "Los gráficos adoptan una paleta más suave inspirada en Hyperliquid en tonos pizarra, verde azulado y rosa, cambian al instante entre temporalidades visitadas sin parpadeos, hacen zoom con fluidez y simplifican velas, líneas y bandas densas por columna de píxeles.",
+      "hi": "चार्ट अब Hyperliquid से प्रेरित सौम्य स्लेट-टील और रोज़ रंग पैलेट का उपयोग करते हैं, देखे गए टाइमफ़्रेम के बीच बिना झिलमिलाहट तुरंत बदलते हैं, सहज ज़ूम करते हैं और घने कैंडल, लाइन व बैंड को प्रति पिक्सेल कॉलम व्यवस्थित करते हैं।",
+      "ru": "Графики получили более мягкую палитру в стиле Hyperliquid (сланцево-бирюзовые и приглушённо-розовые тона), мгновенно и без мерцания переключаются между просмотренными таймфреймами, плавно масштабируются и оптимизируют плотные свечи, линии и полосы по столбцам пикселей.",
+      "zh": "图表采用更柔和的 Hyperliquid 风格深青石板色与雾玫瑰配色，在已访问的时间周期之间即时无闪烁切换，支持平滑连续缩放，并按像素列精简密集蜡烛、折线与通道带。"
     }
   }
 ]

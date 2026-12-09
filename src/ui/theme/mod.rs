@@ -68,18 +68,18 @@ struct Palette {
 }
 
 const DARK: Palette = Palette {
-    background: Color32::from_rgb(20, 30, 35),
-    chrome: Color32::from_rgb(25, 36, 41),
-    tab_strip: Color32::from_rgb(19, 29, 34),
-    surface: Color32::from_rgb(23, 34, 39),
-    surface_selected: Color32::from_rgb(33, 52, 57),
-    border: Color32::from_rgb(45, 64, 69),
-    grid: Color32::from_rgb(33, 49, 54),
-    text_primary: Color32::from_rgb(225, 235, 234),
-    text_secondary: Color32::from_rgb(157, 178, 180),
-    text_tertiary: Color32::from_rgb(123, 145, 148),
-    separator: Color32::from_rgb(42, 59, 64),
-    editor_background: Color32::from_rgb(16, 25, 30),
+    background: Color32::from_rgb(23, 36, 43),
+    chrome: Color32::from_rgb(29, 44, 53),
+    tab_strip: Color32::from_rgb(22, 35, 42),
+    surface: Color32::from_rgb(26, 40, 48),
+    surface_selected: Color32::from_rgb(38, 57, 67),
+    border: Color32::from_rgb(47, 66, 77),
+    grid: Color32::from_rgb(34, 50, 59),
+    text_primary: Color32::from_rgb(230, 238, 242),
+    text_secondary: Color32::from_rgb(146, 168, 178),
+    text_tertiary: Color32::from_rgb(108, 130, 141),
+    separator: Color32::from_rgb(44, 62, 72),
+    editor_background: Color32::from_rgb(18, 28, 34),
     ink: Color32::WHITE,
 };
 
@@ -208,7 +208,7 @@ pub fn surface() -> Color32 {
 /// The plot sits a shade below surrounding panels in dark mode and uses cool paper in light mode.
 pub fn chart_surface() -> Color32 {
     pick(
-        Color32::from_rgb(16, 26, 32),
+        Color32::from_rgb(21, 33, 40),
         Color32::from_rgb(251, 253, 253),
     )
 }
@@ -243,7 +243,7 @@ pub fn editor_background() -> Color32 {
 }
 /// The raised plate under a selected segment.
 pub fn selected_plate() -> Color32 {
-    pick(Color32::from_rgb(55, 77, 82), LIGHT.surface)
+    pick(Color32::from_rgb(52, 74, 84), LIGHT.surface)
 }
 /// Text and glyphs on [`selected_plate`].
 pub fn on_selected_plate() -> Color32 {
@@ -260,7 +260,7 @@ pub fn selected_stroke() -> egui::Stroke {
 }
 /// A bordered push button or stepper's bezel (`controlColor`).
 pub fn control_fill() -> Color32 {
-    pick(Color32::from_rgb(41, 57, 62), LIGHT.surface)
+    pick(Color32::from_rgb(39, 56, 66), LIGHT.surface)
 }
 /// `NSColor.windowBackgroundColor`: the gutter.
 pub fn gutter_background() -> Color32 {
@@ -384,7 +384,7 @@ pub fn event_split() -> Color32 {
 
 pub const UP: Color32 = WIN;
 pub const DOWN: Color32 = LOSS;
-pub const ACCENT: Color32 = Color32::from_rgb(105, 181, 172);
+pub const ACCENT: Color32 = Color32::from_rgb(80, 210, 193);
 pub const EMA: Color32 = Color32::from_rgb(217, 161, 102);
 pub const BOLLINGER: Color32 = Color32::from_rgb(108, 164, 181);
 /// Marks a time-travelled chart: replay bar, plot border and badge.
@@ -461,22 +461,22 @@ fn visuals(theme: egui::Theme, palette: &Palette) -> egui::Visuals {
     visuals.selection.bg_fill = if light {
         ACCENT.gamma_multiply(0.35)
     } else {
-        ACCENT
+        Color32::from_rgb(35, 96, 90)
     };
     visuals.selection.stroke.color = if light { ACCENT } else { Color32::WHITE };
     visuals.hyperlink_color = SYSTEM_ACCENT;
     visuals.widgets.noninteractive.bg_fill = palette.surface;
     visuals.widgets.noninteractive.bg_stroke = egui::Stroke::new(1.0, palette.border);
     visuals.widgets.noninteractive.fg_stroke.color = palette.text_primary;
-    visuals.widgets.inactive.bg_fill = shade((51, 61, 66), (228, 229, 232));
-    visuals.widgets.inactive.weak_bg_fill = shade((51, 61, 66), (228, 229, 232));
+    visuals.widgets.inactive.bg_fill = shade((45, 63, 73), (228, 229, 232));
+    visuals.widgets.inactive.weak_bg_fill = shade((45, 63, 73), (228, 229, 232));
     visuals.widgets.inactive.bg_stroke = egui::Stroke::new(1.0, palette.border);
     visuals.widgets.inactive.fg_stroke.color = palette.text_primary;
-    visuals.widgets.hovered.bg_fill = shade((65, 76, 81), (218, 219, 223));
-    visuals.widgets.hovered.weak_bg_fill = shade((65, 76, 81), (218, 219, 223));
+    visuals.widgets.hovered.bg_fill = shade((58, 79, 90), (218, 219, 223));
+    visuals.widgets.hovered.weak_bg_fill = shade((58, 79, 90), (218, 219, 223));
     visuals.widgets.hovered.fg_stroke.color = palette.text_primary;
-    visuals.widgets.active.bg_fill = shade((77, 88, 94), (206, 208, 212));
-    visuals.widgets.active.weak_bg_fill = shade((77, 88, 94), (206, 208, 212));
+    visuals.widgets.active.bg_fill = shade((70, 93, 105), (206, 208, 212));
+    visuals.widgets.active.weak_bg_fill = shade((70, 93, 105), (206, 208, 212));
     visuals.widgets.active.fg_stroke.color = palette.text_primary;
     visuals.window_corner_radius = 8.0.into();
     visuals
@@ -513,14 +513,14 @@ pub const LOSS: Color32 = {
 /// Gain and loss text use deeper tones on the light palette for contrast at small sizes.
 pub fn gain_text() -> Color32 {
     pick(
-        Color32::from_rgb(107, 202, 187),
+        Color32::from_rgb(112, 212, 192),
         Color32::from_rgb(22, 108, 100),
     )
 }
 
 pub fn loss_text() -> Color32 {
     pick(
-        Color32::from_rgb(242, 141, 141),
+        Color32::from_rgb(238, 144, 160),
         Color32::from_rgb(169, 59, 66),
     )
 }

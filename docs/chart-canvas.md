@@ -41,9 +41,10 @@ Not stated by TradingView's documentation, so **inferred**, not claimed as Tradi
   visibility; DegenView adds "Replay mode" (shown only while a replay runs, hidden otherwise).
 - Which of the three line styles each setting offers.
 
-The fork uses a slate chart background (`#101A20`) in dark mode and cool paper (`#FBFDFD`)
-in light mode. The default candles are teal (`#26A69A`) and coral (`#EF5350`).
-Charts and templates saved with the original built-in candle pair adopt the new colors
+The fork uses an elevated slate-teal chart background (`#152128`) in dark mode and cool paper
+(`#FBFDFD`) in light mode. The default candles use Hyperliquid-inspired seafoam teal (`#2EB29A`)
+and dusty rose (`#DB667A`), with mint-cyan (`#50D2C1`) accents.
+Charts and templates saved with earlier built-in candle pairs adopt the new colors
 when loaded. Custom colors and per-series overrides are preserved.
 
 ## Settings
