@@ -15,6 +15,12 @@ published, so do not rename it.
 | `.github/workflows/release.yml` | Calls it for a tag; the `release` job waits for it, so the bundle is attached before the release is published (releases are immutable) |
 | `.github/workflows/flatpak-check.yml` | Calls it on pull requests that touch the packaging, weekly on `main`, and on demand; not on `Cargo.toml`/`Cargo.lock` changes (see below) |
 
+Both jobs build the same commit. Pull requests, scheduled checks and manual checks use the
+event SHA. After verifying the signed tag and its ancestry on `main`, the release job records
+the commit and its Git archive in a same-run artifact. Each release build verifies the archive
+commit before extraction. Checks use the default event checkout. The reusable workflow accepts
+no checkout revision from its inputs and stops if a release record is missing.
+
 The workflow runs in two jobs. `prepare` runs on the plain runner: it generates
 `cargo-sources.json` from `Cargo.lock` with a pinned `flatpak-cargo-generator.py` (a Flatpak build
 has no network, so every crate is listed with its checksum), stamps the build id and today's release

@@ -5,3 +5,5 @@
 *.profraw
 /.pine-corpus
 /.idea
+/.build/
+/.swiftpm/

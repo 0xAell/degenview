@@ -209,7 +209,7 @@ mod tests {
             .load_projected(EntityKind::PaperAccount, &sync_id)
             .unwrap()
         else {
-            panic!("account {local} has no bundle");
+            panic!("expected a projected paper account");
         };
         serde_json::from_slice(&entity.payload).unwrap()
     }
