@@ -6,10 +6,6 @@ name: Flatpak
 on:
   workflow_call:
     inputs:
-      ref:
-        description: "Full commit verified by release.yml. Flatpak checks must leave this empty."
-        type: string
-        default: ""
       arm64:
         description: "Also build for aarch64; pull requests skip it, a release does not"
         type: boolean
@@ -40,26 +36,27 @@ jobs:
     outputs:
       sha: ${{ steps.source.outputs.sha }}
     steps:
-      # A check always builds its own event commit. Only the release caller can supply
-      # the commit its verify job resolved from the signed tag, including manual retries.
+      # A signed release can be retried from a branch other than the tag.
+      # Only consume the revision recorded by this run's verification job.
+      - name: Read the release verification record
+        if: startsWith(github.workflow_ref, format('{0}/.github/workflows/release.yml@', github.repository))
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: flatpak-verified-commit
+          path: ${{ runner.temp }}/flatpak-verified
       - name: Select the Flatpak source commit
         id: source
         env:
           CALLER: ${{ github.workflow_ref }}
-          RELEASE_SHA: ${{ inputs.ref }}
         shell: bash
         run: |
-          set -eu
+          set -euo pipefail
           case "$CALLER" in
             "$GITHUB_REPOSITORY/.github/workflows/flatpak-check.yml@"*)
-              if [[ -n "$RELEASE_SHA" ]]; then
-                echo "::error::Flatpak checks cannot override the event commit"
-                exit 1
-              fi
               sha=$GITHUB_SHA
               ;;
             "$GITHUB_REPOSITORY/.github/workflows/release.yml@"*)
-              sha=$RELEASE_SHA
+              sha=$(cat "$RUNNER_TEMP/flatpak-verified/verified-commit") || exit 1
               ;;
             *)
               echo "::error::Unexpected Flatpak caller"
@@ -161,6 +158,7 @@ jobs:
       # (docs/agent-guides/releases-updates.md), so saving it would only use up space.
       - name: Build the Flatpak bundle
         env:
+          RELEASE_COMMIT: ${{ needs.prepare.outputs.sha }}
           ARCH: ${{ matrix.arch }}
           BRANCH: ${{ inputs.branch }}
           BUNDLE: ${{ inputs.bundle-prefix }}-${{ matrix.label }}.flatpak
@@ -171,7 +169,7 @@ jobs:
             flatpak remote-add --if-not-exists flathub "$FLATHUB_REPO" &&
             xvfb-run --auto-servernum flatpak-builder \
               --repo=repo --disable-rofiles-fuse --install-deps-from=flathub \
-              --subject="Built from $GITHUB_SHA" --force-clean \
+              --subject="Built from $RELEASE_COMMIT" --force-clean \
               --default-branch="$BRANCH" --arch="$ARCH" \
               --state-dir .flatpak-builder flatpak_app "$MANIFEST_DIR/es.nico.degenview.yml" &&
             flatpak build-bundle repo "$BUNDLE" --runtime-repo="$FLATHUB_REPO" \

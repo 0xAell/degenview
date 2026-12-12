@@ -106,6 +106,19 @@ jobs:
             exit 1
           fi
 
+      # Keep release source selection inside the verified run. A workflow
+      # input cannot replace the revision consumed by the Flatpak jobs.
+      - name: Record the verified commit
+        env:
+          RELEASE_SHA: ${{ steps.signed.outputs.commit }}
+        run: printf '%s\n' "$RELEASE_SHA" > "$RUNNER_TEMP/verified-commit"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: flatpak-verified-commit
+          path: ${{ runner.temp }}/verified-commit
+          if-no-files-found: error
+          overwrite: true
+
   # The Flatpak bundle is a Linux asset like the tarball: it must exist before the release is
   # published, because the release is immutable. Built from source inside the Flatpak SDK.
   flatpak:
@@ -115,7 +128,6 @@ jobs:
       contents: read
     uses: ./.github/workflows/flatpak.yml
     with:
-      ref: ${{ needs.verify.outputs.sha }}
       bundle-prefix: DegenView-${{ github.event.inputs.tag || github.ref_name }}-linux
       # The hosted Flatpak repo (docs/flatpak.md) publishes the branches `stable` (a final) and `beta`
       # (an `-rc.N`), matching the app's update channels: the updater offers an alpha or beta tag to no

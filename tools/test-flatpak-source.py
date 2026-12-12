@@ -22,11 +22,15 @@ class FlatpakSource(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             output = Path(folder) / "output"
             output.touch()
+            if ref:
+                record = Path(folder) / "flatpak-verified" / "verified-commit"
+                record.parent.mkdir()
+                record.write_text(ref + "\n")
             result = subprocess.run(
                 ["bash", "-e", "-o", "pipefail", "-c", script],
                 env={
                     "CALLER": f"owner/repo/.github/workflows/{caller}.yml@refs/heads/main",
-                    "RELEASE_SHA": ref,
+                    "RUNNER_TEMP": folder,
                     "GITHUB_REPOSITORY": "owner/repo",
                     "GITHUB_SHA": event,
                     "GITHUB_OUTPUT": str(output),
@@ -38,11 +42,12 @@ class FlatpakSource(unittest.TestCase):
 
     def test_checks_follow_the_event_and_releases_follow_the_signed_commit(self):
         self.assertEqual(self.select("flatpak-check"), (0, f"sha={EVENT}\n"))
+        self.assertEqual(self.select("flatpak-check", SIGNED), (0, f"sha={EVENT}\n"))
         self.assertEqual(self.select("release", SIGNED), (0, f"sha={SIGNED}\n"))
 
     def test_rejects_untrusted_or_malformed_commits_before_checkout(self):
         for args in [
-            ("flatpak-check", SIGNED), ("flatpak-check", "", "main"),
+            ("flatpak-check", "", "main"),
             ("other", SIGNED), ("release", ""), ("release", "v1.0.0"),
             ("release", SIGNED[:9]), ("release", SIGNED + "\nextra=value"),
         ]:
@@ -57,7 +62,12 @@ class FlatpakSource(unittest.TestCase):
             "ref: ${{ needs.prepare.outputs.sha }}",
         ])
         release = (WORKFLOWS / "release.yml").read_text()
-        self.assertIn("ref: ${{ needs.verify.outputs.sha }}", release)
+        self.assertNotIn("inputs.ref", FLATPAK)
+        self.assertNotIn("ref: ${{ needs.verify.outputs.sha }}", release)
+        self.assertIn("name: flatpak-verified-commit", release)
+        self.assertIn("name: flatpak-verified-commit", FLATPAK)
+        self.assertIn("RELEASE_SHA: ${{ steps.signed.outputs.commit }}", release)
+        self.assertIn("needs: verify", release)
 
 
 if __name__ == "__main__":
