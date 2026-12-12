@@ -166,11 +166,23 @@ fn a_password_with_url_characters_changes_nothing_else() {
             ..manual("proxy.example", Some(8080))
         };
         let found = resolve(&config, Some(password), &no_env, &nothing)
-            .unwrap_or_else(|| panic!("{password:?} made the proxy unusable"));
-        assert_eq!(found.proxy.host(), "proxy.example", "{password:?}");
-        assert_eq!(found.proxy.port(), 8080, "{password:?}");
-        assert_eq!(found.proxy.username(), Some("us/er"), "{password:?}");
-        assert_eq!(found.proxy.password(), Some(password), "{password:?}");
+            .expect("proxy resolution should accept URL characters in a password");
+        assert!(
+            found.proxy.host() == "proxy.example",
+            "the password changed the proxy host"
+        );
+        assert!(
+            found.proxy.port() == 8080,
+            "the password changed the proxy port"
+        );
+        assert!(
+            found.proxy.username() == Some("us/er"),
+            "the password changed the proxy username"
+        );
+        assert!(
+            found.proxy.password() == Some(password),
+            "the proxy password did not round-trip"
+        );
     }
 }
 

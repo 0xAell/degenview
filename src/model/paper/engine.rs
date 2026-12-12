@@ -1583,7 +1583,10 @@ mod tests {
                 PaperAccountSettings::default(),
             )
             .unwrap();
-        assert!(local < crate::model::ids::LEGACY_LIMIT, "minted {local}");
+        assert!(
+            local < crate::model::ids::LEGACY_LIMIT,
+            "an imported account advanced the local ID counter"
+        );
     }
 
     #[test]

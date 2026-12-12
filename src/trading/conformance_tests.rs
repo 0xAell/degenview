@@ -78,8 +78,7 @@ fn check(backend: &dyn TradingBackend, kind: VenueKind, settle_cancel: &dyn Fn(&
             assert_eq!(
                 reason.kind,
                 UnavailableKind::NotThisVenue,
-                "{}",
-                reason.text
+                "expected another venue to be rejected"
             );
             assert!(!reason.text.is_empty());
         }

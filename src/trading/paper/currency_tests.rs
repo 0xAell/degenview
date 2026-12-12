@@ -28,12 +28,17 @@ fn the_ticket_refuses_a_market_in_money_the_account_does_not_hold() {
     match backend.market(&market("BTC-EUR")) {
         MarketAccess::Unavailable(reason) => {
             assert_eq!(reason.kind, UnavailableKind::NotThisVenue);
-            assert!(reason.text.contains("EUR paper account"), "{}", reason.text);
+            assert!(
+                reason.text.contains("EUR paper account"),
+                "the refusal should name the required currency"
+            );
         }
         MarketAccess::Ready(_) => panic!("a euro market in a dollar account"),
     }
     match backend.market(&market("BTC-USD")) {
         MarketAccess::Ready(rules) => assert_eq!(rules.quote_asset, "USD"),
-        MarketAccess::Unavailable(reason) => panic!("{}", reason.text),
+        MarketAccess::Unavailable(_) => {
+            panic!("expected a market in the account currency to be available")
+        }
     }
 }

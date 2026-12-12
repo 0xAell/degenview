@@ -419,5 +419,8 @@ fn the_ids_of_a_mirror_never_move_the_local_counter() {
     // B makes an account of its own after the mirror arrived: a small id, not a huge one.
     let mut on_b = host(&b);
     let own = open(&mut on_b, "Mine");
-    assert!(own < crate::model::ids::LEGACY_LIMIT, "minted {own}");
+    assert!(
+        own < crate::model::ids::LEGACY_LIMIT,
+        "a mirrored account advanced the local ID counter"
+    );
 }
