@@ -111,11 +111,14 @@ jobs:
       - name: Record the verified commit
         env:
           RELEASE_SHA: ${{ steps.signed.outputs.commit }}
-        run: printf '%s\n' "$RELEASE_SHA" > "$RUNNER_TEMP/verified-commit"
+        run: |
+          mkdir -p "$RUNNER_TEMP/flatpak-verified"
+          printf '%s\n' "$RELEASE_SHA" > "$RUNNER_TEMP/flatpak-verified/verified-commit"
+          git archive --format=tar --output="$RUNNER_TEMP/flatpak-verified/source.tar" "$RELEASE_SHA"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: flatpak-verified-commit
-          path: ${{ runner.temp }}/verified-commit
+          name: flatpak-verified-source
+          path: ${{ runner.temp }}/flatpak-verified
           if-no-files-found: error
           overwrite: true
 

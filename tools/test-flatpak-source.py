@@ -56,18 +56,18 @@ class FlatpakSource(unittest.TestCase):
 
     def test_both_jobs_build_the_same_checked_commit(self):
         self.assertIn("sha: ${{ steps.source.outputs.sha }}", FLATPAK)
-        refs = [line.strip() for line in FLATPAK.splitlines() if line.startswith("          ref:")]
-        self.assertEqual(refs, [
-            "ref: ${{ steps.source.outputs.sha }}",
-            "ref: ${{ needs.prepare.outputs.sha }}",
-        ])
+        self.assertNotIn("          ref:", FLATPAK)
+        self.assertEqual(FLATPAK.count("git get-tar-commit-id"), 2)
+        for output in ("steps.source.outputs.sha", "needs.prepare.outputs.sha"):
+            self.assertIn("EXPECTED_COMMIT: ${{ " + output + " }}", FLATPAK)
         release = (WORKFLOWS / "release.yml").read_text()
         self.assertNotIn("inputs.ref", FLATPAK)
         self.assertNotIn("ref: ${{ needs.verify.outputs.sha }}", release)
-        self.assertIn("name: flatpak-verified-commit", release)
-        self.assertIn("name: flatpak-verified-commit", FLATPAK)
+        self.assertIn("name: flatpak-verified-source", release)
+        self.assertIn("name: flatpak-verified-source", FLATPAK)
         self.assertIn("RELEASE_SHA: ${{ steps.signed.outputs.commit }}", release)
         self.assertIn("needs: verify", release)
+        self.assertIn("git archive --format=tar", release)
 
 
 if __name__ == "__main__":

@@ -38,11 +38,11 @@ jobs:
     steps:
       # A signed release can be retried from a branch other than the tag.
       # Only consume the revision recorded by this run's verification job.
-      - name: Read the release verification record
+      - name: Download the verified source for release builds
         if: startsWith(github.workflow_ref, format('{0}/.github/workflows/release.yml@', github.repository))
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
-          name: flatpak-verified-commit
+          name: flatpak-verified-source
           path: ${{ runner.temp }}/flatpak-verified
       - name: Select the Flatpak source commit
         id: source
@@ -70,9 +70,20 @@ jobs:
           printf 'sha=%s\n' "$sha" >> "$GITHUB_OUTPUT"
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        if: startsWith(github.workflow_ref, format('{0}/.github/workflows/flatpak-check.yml@', github.repository))
         with:
-          ref: ${{ steps.source.outputs.sha }}
           persist-credentials: false
+
+      - name: Unpack the verified source for release builds
+        if: startsWith(github.workflow_ref, format('{0}/.github/workflows/release.yml@', github.repository))
+        shell: bash
+        env:
+          EXPECTED_COMMIT: ${{ steps.source.outputs.sha }}
+        run: |
+          set -euo pipefail
+          tarball="$RUNNER_TEMP/flatpak-verified/source.tar"
+          test "$(git get-tar-commit-id < "$tarball")" = "$EXPECTED_COMMIT"
+          tar -xf "$tarball"
 
       # `flatpak-cargo-generator.py` turns Cargo.lock into the `cargo-sources.json` the manifest
       # builds from (a Flatpak build has no network). Pinned to a commit: it is build tooling.
@@ -93,12 +104,14 @@ jobs:
       # flatpak-builder then drops the whole `env` map, CARGO_HOME with it, and the offline build
       # no longer finds the vendored crates.
       - name: Stamp build id and release
+        env:
+          SOURCE_SHA: ${{ steps.source.outputs.sha }}
         run: |
           version=$(awk '/^\[/ { in_package = ($0 == "[package]") } in_package && /^version = "/ { gsub(/^version = "|"$/, ""); print; exit }' Cargo.toml)
           case "$version" in *-*) type=' type="development"' ;; *) type="" ;; esac
           sed -i "s|<release version=\"0.0.0\" date=\"1970-01-01\"/>|<release version=\"${version}\" date=\"$(date -u +%F)\"${type}/>|" \
             "$MANIFEST_DIR/es.nico.degenview.metainfo.xml"
-          sed -i "s|DEGENVIEW_BUILD_ID: unknown|DEGENVIEW_BUILD_ID: \"$(git rev-parse --short=9 HEAD)\"|" \
+          sed -i "s|DEGENVIEW_BUILD_ID: unknown|DEGENVIEW_BUILD_ID: \"${SOURCE_SHA:0:9}\"|" \
             "$MANIFEST_DIR/es.nico.degenview.yml"
           grep -n "<release " "$MANIFEST_DIR/es.nico.degenview.metainfo.xml"
           grep -n "DEGENVIEW_BUILD_ID" "$MANIFEST_DIR/es.nico.degenview.yml"
@@ -135,10 +148,27 @@ jobs:
       image: ghcr.io/flathub-infra/flatpak-github-actions:freedesktop-26.08@sha256:6ed6921bb5a9e1a916989971844f159b854b7b225880c381fa34f7a158863039
       options: --privileged
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Download the verified source for release builds
+        if: startsWith(github.workflow_ref, format('{0}/.github/workflows/release.yml@', github.repository))
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
-          ref: ${{ needs.prepare.outputs.sha }}
+          name: flatpak-verified-source
+          path: ${{ runner.temp }}/flatpak-verified
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        if: startsWith(github.workflow_ref, format('{0}/.github/workflows/flatpak-check.yml@', github.repository))
+        with:
           persist-credentials: false
+
+      - name: Unpack the verified source for release builds
+        if: startsWith(github.workflow_ref, format('{0}/.github/workflows/release.yml@', github.repository))
+        shell: bash
+        env:
+          EXPECTED_COMMIT: ${{ needs.prepare.outputs.sha }}
+        run: |
+          set -euo pipefail
+          tarball="$RUNNER_TEMP/flatpak-verified/source.tar"
+          test "$(git get-tar-commit-id < "$tarball")" = "$EXPECTED_COMMIT"
+          tar -xf "$tarball"
 
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
