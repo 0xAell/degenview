@@ -7,7 +7,7 @@ on:
   workflow_call:
     inputs:
       ref:
-        description: "Git ref to build; empty builds the ref that triggered the caller"
+        description: "Full commit verified by release.yml. Flatpak checks must leave this empty."
         type: string
         default: ""
       arm64:
@@ -37,10 +37,44 @@ jobs:
     # Not `ubuntu-latest`: tools/requirements/flatpak-generator.txt is pinned, with hashes, for the
     # Python (3.12) this image ships, and a new default image must not change what gets installed.
     runs-on: ubuntu-24.04
+    outputs:
+      sha: ${{ steps.source.outputs.sha }}
     steps:
+      # A check always builds its own event commit. Only the release caller can supply
+      # the commit its verify job resolved from the signed tag, including manual retries.
+      - name: Select the Flatpak source commit
+        id: source
+        env:
+          CALLER: ${{ github.workflow_ref }}
+          RELEASE_SHA: ${{ inputs.ref }}
+        shell: bash
+        run: |
+          set -eu
+          case "$CALLER" in
+            "$GITHUB_REPOSITORY/.github/workflows/flatpak-check.yml@"*)
+              if [[ -n "$RELEASE_SHA" ]]; then
+                echo "::error::Flatpak checks cannot override the event commit"
+                exit 1
+              fi
+              sha=$GITHUB_SHA
+              ;;
+            "$GITHUB_REPOSITORY/.github/workflows/release.yml@"*)
+              sha=$RELEASE_SHA
+              ;;
+            *)
+              echo "::error::Unexpected Flatpak caller"
+              exit 1
+              ;;
+          esac
+          if [[ ! "$sha" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error::Expected a full commit SHA for the Flatpak build"
+            exit 1
+          fi
+          printf 'sha=%s\n' "$sha" >> "$GITHUB_OUTPUT"
+
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          ref: ${{ inputs.ref }}
+          ref: ${{ steps.source.outputs.sha }}
           persist-credentials: false
 
       # `flatpak-cargo-generator.py` turns Cargo.lock into the `cargo-sources.json` the manifest
@@ -106,7 +140,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          ref: ${{ inputs.ref }}
+          ref: ${{ needs.prepare.outputs.sha }}
           persist-credentials: false
 
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
