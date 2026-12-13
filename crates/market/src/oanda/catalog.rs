@@ -217,7 +217,10 @@ mod tests {
         // Beside the markets it quotes without listing them for the account (`*_EUR` index CFDs).
         let symbols: Vec<&str> = found.hits.iter().map(|hit| hit.symbol.as_str()).collect();
         for account in ["GBP_EUR", "EUR_GBP", "EUR_USD"] {
-            assert!(symbols.contains(&account), "{account}: {symbols:?}");
+            assert!(
+                symbols.contains(&account),
+                "missing an expected quoted market"
+            );
         }
     }
 

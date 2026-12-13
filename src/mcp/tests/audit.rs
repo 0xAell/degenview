@@ -257,7 +257,7 @@ fn no_row_holds_a_token_a_script_or_an_argument_value() {
     ] {
         assert!(
             !stored.contains(secret),
-            "{secret} reached the log: {stored}"
+            "the audit record retained a prohibited value"
         );
     }
     // The ids that are kept are cut down to id characters.

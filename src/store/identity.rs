@@ -295,7 +295,7 @@ mod tests {
     /// different one after the move, so that field is left out.
     fn payload(store: &Store, kind: EntityKind, sync_id: &str) -> Value {
         let Load::Found(entity) = store.load_projected(kind, sync_id).unwrap() else {
-            panic!("{sync_id} is not there");
+            panic!("expected a projected entity");
         };
         let mut value: Value = serde_json::from_slice(&entity.payload).unwrap();
         if let Some(object) = value.as_object_mut() {

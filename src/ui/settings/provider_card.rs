@@ -939,9 +939,7 @@ mod tests {
             for field in descriptor.secret_fields() {
                 assert!(
                     !field.remove_label.msgid().is_empty(),
-                    "{}.{} needs a remove button label",
-                    descriptor.id,
-                    field.key
+                    "each provider secret needs a removal label"
                 );
             }
         }
